@@ -1,0 +1,93 @@
+{
+ "from": 1792246680,
+ "to": 1794838680,
+ "by": "family",
+ "total": {
+  "pts": 24.0,
+  "cost_usd": 240.0,
+  "input": 216000,
+  "output": 624000,
+  "cache_write": 12480000,
+  "cache_read": 146400000,
+  "requests": 983,
+  "session_hours": 14.9
+ },
+ "rows": [
+  {
+   "key": "fable",
+   "label": "Fable",
+   "pts": 13.9,
+   "cost_usd": 139.2,
+   "input": 125279,
+   "output": 361919,
+   "cache_write": 7238399,
+   "cache_read": 84911999,
+   "requests": 570,
+   "session_hours": 8.6,
+   "human_hours": 3.1,
+   "autonomous_hours": 2.1,
+   "share": 0.58
+  },
+  {
+   "key": "opus",
+   "label": "Opus",
+   "pts": 6.5,
+   "cost_usd": 64.8,
+   "input": 58320,
+   "output": 168480,
+   "cache_write": 3369600,
+   "cache_read": 39528000,
+   "requests": 265,
+   "session_hours": 4.0,
+   "human_hours": 1.4,
+   "autonomous_hours": 1.0,
+   "share": 0.27
+  },
+  {
+   "key": "sonnet",
+   "label": "Sonnet",
+   "pts": 2.6,
+   "cost_usd": 26.4,
+   "input": 23760,
+   "output": 68640,
+   "cache_write": 1372800,
+   "cache_read": 16104000,
+   "requests": 108,
+   "session_hours": 1.6,
+   "human_hours": 0.6,
+   "autonomous_hours": 0.4,
+   "share": 0.11
+  },
+  {
+   "key": "haiku",
+   "label": "Haiku",
+   "pts": 0.7,
+   "cost_usd": 7.2,
+   "input": 6479,
+   "output": 18719,
+   "cache_write": 374399,
+   "cache_read": 4392000,
+   "requests": 29,
+   "session_hours": 0.4,
+   "human_hours": 0.2,
+   "autonomous_hours": 0.1,
+   "share": 0.03
+  },
+  {
+   "key": "other",
+   "label": "Autre",
+   "pts": 0.2,
+   "cost_usd": 2.4,
+   "input": 2160,
+   "output": 6240,
+   "cache_write": 124800,
+   "cache_read": 1464000,
+   "requests": 9,
+   "session_hours": 0.1,
+   "human_hours": 0.1,
+   "autonomous_hours": 0.0,
+   "share": 0.01
+  }
+ ],
+ "note": "Points estimés depuis les jetons locaux ; l'usage hors de cette machine n'est pas compté."
+}

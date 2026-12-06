@@ -1,0 +1,18 @@
+{
+ "rows": [
+  {
+   "id": 1,
+   "start_ts": 1797375600,
+   "end_ts": 1798498800,
+   "regime": "free",
+   "label": "Vacances de Noël"
+  },
+  {
+   "id": 2,
+   "start_ts": 1801177200,
+   "end_ts": 1802386800,
+   "regime": "free",
+   "label": "Vacances d'hiver"
+  }
+ ]
+}

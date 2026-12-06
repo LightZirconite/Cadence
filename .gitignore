@@ -1,0 +1,9 @@
+/target
+/app/build
+*.swp
+__pycache__/
+
+# Local only, never published: research notes taken on the author's machine (paths, account
+# and usage history) and screenshots of real data. The demo screenshots come from fixtures/.
+/docs/research/
+/docs/screenshots/real-*.png

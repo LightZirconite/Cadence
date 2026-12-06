@@ -1,0 +1,49 @@
+{
+ "rows": [
+  {
+   "session": "5e1f01a0-0000-4000-8000-000000000001",
+   "title": "Migration vers SQLite",
+   "project": "Atelier",
+   "entrypoint": "cli",
+   "mode": "fable:max",
+   "start": 1794716996,
+   "end": 1794730100,
+   "session_hours": 2.8,
+   "agents": 4,
+   "requests": 64,
+   "pts": 1.6,
+   "cost_usd": 16.0,
+   "output": 41600
+  },
+  {
+   "session": "5e1f02a0-0000-4000-8000-000000000002",
+   "title": "Tests de l'API recettes",
+   "project": "Carnet",
+   "entrypoint": "sdk-ts",
+   "mode": "opus:high",
+   "start": 1794650090,
+   "end": 1794656174,
+   "session_hours": 1.3,
+   "agents": 1,
+   "requests": 56,
+   "pts": 1.4,
+   "cost_usd": 14.0,
+   "output": 36399
+  },
+  {
+   "session": "5e1f00a0-0000-4000-8000-000000000000",
+   "title": "Refonte du tableau de bord",
+   "project": "Miam",
+   "entrypoint": "claude-desktop",
+   "mode": "fable:high",
+   "start": 1794792969,
+   "end": 1794804669,
+   "session_hours": 2.5,
+   "agents": 0,
+   "requests": 52,
+   "pts": 1.3,
+   "cost_usd": 13.0,
+   "output": 33800
+  }
+ ]
+}

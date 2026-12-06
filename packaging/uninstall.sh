@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+# Désinstallation de Cadence (cld-help) : l'inverse de install.sh.
+#
+#   packaging/uninstall.sh [--dry-run] [--purge] [--yes] [--no-plugin]
+#
+# Par défaut la base de données, la configuration et l'état sont conservés.
+#   --purge       supprime aussi la base (~/.local/share/cld-help), l'état et la configuration.
+#                 Les archives de l'ancien outil (archive/) sont toujours conservées.
+#   --yes         ne demande pas de confirmation pour --purge
+#   --no-plugin   ne touche pas au plugin Claude
+set -euo pipefail
+
+DRY=0 PURGE=0 YES=0 PLUGIN=1
+for arg in "$@"; do
+  case "$arg" in
+    --dry-run) DRY=1 ;;
+    --purge) PURGE=1 ;;
+    --yes) YES=1 ;;
+    --no-plugin) PLUGIN=0 ;;
+    -h | --help)
+      sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+      exit 0
+      ;;
+    *)
+      echo "Option inconnue : $arg (voir --help)" >&2
+      exit 2
+      ;;
+  esac
+done
+
+DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
+BIN_DIR="$HOME/.local/bin"
+APP_DATA="$DATA_HOME/cld-help"
+PLUGIN_DIR="$APP_DATA/claude"
+MARKETPLACE="cadence"
+PLUGIN_ID="cld-help@$MARKETPLACE"
+
+info() { printf '\033[1m==>\033[0m %s\n' "$*"; }
+note() { printf '    %s\n' "$*"; }
+warn() { printf '\033[33mAttention :\033[0m %s\n' "$*" >&2; }
+
+run() {
+  if ((DRY)); then
+    printf '    [dry-run] %s\n' "$*"
+  else
+    "$@"
+  fi
+}
+
+# remove PATH...: rm -rf of exactly these paths (only what exists is reported).
+remove() {
+  local p
+  for p in "$@"; do
+    if [[ -e $p || -L $p ]]; then
+      run rm -rf -- "$p"
+    else
+      note "absent : $p"
+    fi
+  done
+}
+
+have() { command -v "$1" >/dev/null 2>&1; }
+
+((DRY)) && info "Mode simulation (--dry-run) : rien n'est modifié."
+
+if ((PURGE && !DRY && !YES)); then
+  echo "--purge supprimera la base de données, l'état et la configuration de Cadence :"
+  note "$APP_DATA (sauf archive/)"
+  note "$STATE_HOME/cld-help"
+  note "$CONFIG_HOME/cld-help"
+  read -r -p "Confirmer ? [o/N] " answer
+  [[ $answer == o || $answer == O || $answer == y || $answer == Y ]] || {
+    echo "Abandon."
+    exit 1
+  }
+fi
+
+# 1. Service
+info "Service systemd utilisateur"
+if have systemctl; then
+  run systemctl --user disable --now cld-help.service || note "service non actif"
+else
+  note "systemctl absent"
+fi
+remove "$CONFIG_HOME/systemd/user/cld-help.service"
+if have systemctl; then run systemctl --user daemon-reload || true; fi
+
+# 2. Autostart, lanceur, icônes
+info "Démarrage automatique, lanceur et icônes"
+remove "$CONFIG_HOME/autostart/cld-help.desktop" \
+  "$DATA_HOME/applications/cld-help.desktop" \
+  "$DATA_HOME/icons/hicolor/scalable/apps/cld-help.svg" \
+  "$DATA_HOME/icons/hicolor/symbolic/apps/cld-help-symbolic.svg"
+if ((!DRY)); then
+  have update-desktop-database && update-desktop-database "$DATA_HOME/applications" 2>/dev/null || true
+  have gtk-update-icon-cache && gtk-update-icon-cache -q -t "$DATA_HOME/icons/hicolor" 2>/dev/null || true
+  have kbuildsycoca6 && kbuildsycoca6 >/dev/null 2>&1 || true
+fi
+
+# 3. Plugin Claude (avant de supprimer son dossier)
+if ((PLUGIN)); then
+  info "Plugin Claude"
+  if have claude; then
+    # No pre-check: both commands simply fail when there is nothing to remove.
+    run claude plugin uninstall "$PLUGIN_ID" --scope user || note "plugin non installé"
+    run claude plugin marketplace remove "$MARKETPLACE" || note "marketplace « $MARKETPLACE » non déclaré"
+  else
+    warn "claude introuvable : retirez le plugin à la main (claude plugin uninstall $PLUGIN_ID)"
+  fi
+  remove "$PLUGIN_DIR"
+else
+  info "Plugin ignoré (--no-plugin)"
+fi
+
+# 4. Binaires
+info "Binaires"
+remove "$BIN_DIR/cld" "$BIN_DIR/cld-help"
+
+# 5. Données
+if ((PURGE)); then
+  info "Purge des données (les archives restent)"
+  if [[ -d $APP_DATA ]]; then
+    shopt -s dotglob nullglob
+    for p in "$APP_DATA"/*; do
+      [[ $p == "$APP_DATA/archive" ]] && continue
+      remove "$p"
+    done
+    shopt -u dotglob nullglob
+    ((DRY)) || rmdir "$APP_DATA" 2>/dev/null || true
+  else
+    note "absent : $APP_DATA"
+  fi
+  remove "$STATE_HOME/cld-help" "$CONFIG_HOME/cld-help"
+else
+  info "Données conservées (base, état, configuration) ; --purge pour les supprimer"
+  note "$APP_DATA/cld.db"
+fi
+
+echo
+if ((DRY)); then
+  info "Simulation terminée : aucune modification n'a été faite."
+else
+  info "Cadence est désinstallé."
+fi

@@ -1,0 +1,873 @@
+{
+ "bucket": "hour",
+ "points": [
+  {
+   "ts": 1794513600,
+   "pts": 1.55,
+   "non_local_pts": 0.7,
+   "by_family": {
+    "fable": 0.9,
+    "opus": 0.42,
+    "sonnet": 0.17,
+    "haiku": 0.05,
+    "other": 0.02
+   },
+   "cost_usd": 15.5,
+   "requests": 80
+  },
+  {
+   "ts": 1794517200,
+   "pts": 1.35,
+   "non_local_pts": 0.58,
+   "by_family": {
+    "fable": 0.78,
+    "opus": 0.36,
+    "sonnet": 0.15,
+    "haiku": 0.04,
+    "other": 0.01
+   },
+   "cost_usd": 13.5,
+   "requests": 70
+  },
+  {
+   "ts": 1794520800,
+   "pts": 1.97,
+   "non_local_pts": 0.23,
+   "by_family": {
+    "fable": 1.14,
+    "opus": 0.53,
+    "sonnet": 0.22,
+    "haiku": 0.06,
+    "other": 0.02
+   },
+   "cost_usd": 19.7,
+   "requests": 102
+  },
+  {
+   "ts": 1794524400,
+   "pts": 0.76,
+   "non_local_pts": 0.24,
+   "by_family": {
+    "fable": 0.44,
+    "opus": 0.21,
+    "sonnet": 0.08,
+    "haiku": 0.02,
+    "other": 0.01
+   },
+   "cost_usd": 7.6,
+   "requests": 39
+  },
+  {
+   "ts": 1794528000,
+   "pts": 0.48,
+   "non_local_pts": 0.36,
+   "by_family": {
+    "fable": 0.28,
+    "opus": 0.13,
+    "sonnet": 0.05,
+    "haiku": 0.01,
+    "other": 0.0
+   },
+   "cost_usd": 4.8,
+   "requests": 24
+  },
+  {
+   "ts": 1794531600,
+   "pts": 0.03,
+   "non_local_pts": 0.0,
+   "by_family": {
+    "fable": 0.02,
+    "opus": 0.01,
+    "sonnet": 0.0,
+    "haiku": 0.0,
+    "other": 0.0
+   },
+   "cost_usd": 0.3,
+   "requests": 1
+  },
+  {
+   "ts": 1794535200,
+   "pts": 0.03,
+   "non_local_pts": 0.0,
+   "by_family": {
+    "fable": 0.02,
+    "opus": 0.01,
+    "sonnet": 0.0,
+    "haiku": 0.0,
+    "other": 0.0
+   },
+   "cost_usd": 0.3,
+   "requests": 1
+  },
+  {
+   "ts": 1794538800,
+   "pts": 0.03,
+   "non_local_pts": 0.0,
+   "by_family": {
+    "fable": 0.02,
+    "opus": 0.01,
+    "sonnet": 0.0,
+    "haiku": 0.0,
+    "other": 0.0
+   },
+   "cost_usd": 0.3,
+   "requests": 1
+  },
+  {
+   "ts": 1794542400,
+   "pts": 0.04,
+   "non_local_pts": 0.04,
+   "by_family": {
+    "fable": 0.02,
+    "opus": 0.01,
+    "sonnet": 0.0,
+    "haiku": 0.0,
+    "other": 0.0
+   },
+   "cost_usd": 0.4,
+   "requests": 2
+  },
+  {
+   "ts": 1794546000,
+   "pts": 0.03,
+   "non_local_pts": 0.0,
+   "by_family": {
+    "fable": 0.02,
+    "opus": 0.01,
+    "sonnet": 0.0,
+    "haiku": 0.0,
+    "other": 0.0
+   },
+   "cost_usd": 0.3,
+   "requests": 1
+  },
+  {
+   "ts": 1794549600,
+   "pts": 0.03,
+   "non_local_pts": 0.0,
+   "by_family": {
+    "fable": 0.02,
+    "opus": 0.01,
+    "sonnet": 0.0,
+    "haiku": 0.0,
+    "other": 0.0
+   },
+   "cost_usd": 0.3,
+   "requests": 1
+  },
+  {
+   "ts": 1794553200,
+   "pts": 0.17,
+   "non_local_pts": 0.1,
+   "by_family": {
+    "fable": 0.1,
+    "opus": 0.05,
+    "sonnet": 0.02,
+    "haiku": 0.01,
+    "other": 0.0
+   },
+   "cost_usd": 1.7,
+   "requests": 8
+  },
+  {
+   "ts": 1794556800,
+   "pts": 0.09,
+   "non_local_pts": 0.03,
+   "by_family": {
+    "fable": 0.05,
+    "opus": 0.02,
+    "sonnet": 0.01,
+    "haiku": 0.0,
+    "other": 0.0
+   },
+   "cost_usd": 0.9,
+   "requests": 4
+  },
+  {
+   "ts": 1794560400,
+   "pts": 0.6,
+   "non_local_pts": 0.23,
+   "by_family": {
+    "fable": 0.35,
+    "opus": 0.16,
+    "sonnet": 0.07,
+    "haiku": 0.02,
+    "other": 0.01
+   },
+   "cost_usd": 6.0,
+   "requests": 31
+  },
+  {
+   "ts": 1794564000,
+   "pts": 0.56,
+   "non_local_pts": 0.25,
+   "by_family": {
+    "fable": 0.32,
+    "opus": 0.15,
+    "sonnet": 0.06,
+    "haiku": 0.02,
+    "other": 0.01
+   },
+   "cost_usd": 5.6,
+   "requests": 29
+  },
+  {
+   "ts": 1794567600,
+   "pts": 0.46,
+   "non_local_pts": 0.42,
+   "by_family": {
+    "fable": 0.27,
+    "opus": 0.12,
+    "sonnet": 0.05,
+    "haiku": 0.01,
+    "other": 0.0
+   },
+   "cost_usd": 4.6,
+   "requests": 23
+  },
+  {
+   "ts": 1794571200,
+   "pts": 0.33,
+   "non_local_pts": 0.19,
+   "by_family": {
+    "fable": 0.19,
+    "opus": 0.09,
+    "sonnet": 0.04,
+    "haiku": 0.01,
+    "other": 0.0
+   },
+   "cost_usd": 3.3,
+   "requests": 17
+  },
+  {
+   "ts": 1794574800,
+   "pts": 0.52,
+   "non_local_pts": 0.34,
+   "by_family": {
+    "fable": 0.3,
+    "opus": 0.14,
+    "sonnet": 0.06,
+    "haiku": 0.02,
+    "other": 0.01
+   },
+   "cost_usd": 5.2,
+   "requests": 27
+  },
+  {
+   "ts": 1794578400,
+   "pts": 0.57,
+   "non_local_pts": 0.36,
+   "by_family": {
+    "fable": 0.33,
+    "opus": 0.15,
+    "sonnet": 0.06,
+    "haiku": 0.02,
+    "other": 0.01
+   },
+   "cost_usd": 5.7,
+   "requests": 29
+  },
+  {
+   "ts": 1794582000,
+   "pts": 0.34,
+   "non_local_pts": 0.04,
+   "by_family": {
+    "fable": 0.2,
+    "opus": 0.09,
+    "sonnet": 0.04,
+    "haiku": 0.01,
+    "other": 0.0
+   },
+   "cost_usd": 3.4,
+   "requests": 17
+  },
+  {
+   "ts": 1794585600,
+   "pts": 1.61,
+   "non_local_pts": 0.17,
+   "by_family": {
+    "fable": 0.93,
+    "opus": 0.43,
+    "sonnet": 0.18,
+    "haiku": 0.05,
+    "other": 0.02
+   },
+   "cost_usd": 16.1,
+   "requests": 83
+  },
+  {
+   "ts": 1794589200,
+   "pts": 0.85,
+   "non_local_pts": 0.32,
+   "by_family": {
+    "fable": 0.49,
+    "opus": 0.23,
+    "sonnet": 0.09,
+    "haiku": 0.03,
+    "other": 0.01
+   },
+   "cost_usd": 8.5,
+   "requests": 44
+  },
+  {
+   "ts": 1794592800,
+   "pts": 0.19,
+   "non_local_pts": 0.16,
+   "by_family": {
+    "fable": 0.11,
+    "opus": 0.05,
+    "sonnet": 0.02,
+    "haiku": 0.01,
+    "other": 0.0
+   },
+   "cost_usd": 1.9,
+   "requests": 9
+  },
+  {
+   "ts": 1794596400,
+   "pts": 0.71,
+   "non_local_pts": 0.15,
+   "by_family": {
+    "fable": 0.41,
+    "opus": 0.19,
+    "sonnet": 0.08,
+    "haiku": 0.02,
+    "other": 0.01
+   },
+   "cost_usd": 7.1,
+   "requests": 36
+  },
+  {
+   "ts": 1794600000,
+   "pts": 0.74,
+   "non_local_pts": 0.37,
+   "by_family": {
+    "fable": 0.43,
+    "opus": 0.2,
+    "sonnet": 0.08,
+    "haiku": 0.02,
+    "other": 0.01
+   },
+   "cost_usd": 7.4,
+   "requests": 38
+  },
+  {
+   "ts": 1794603600,
+   "pts": 1.06,
+   "non_local_pts": 0.58,
+   "by_family": {
+    "fable": 0.61,
+    "opus": 0.29,
+    "sonnet": 0.12,
+    "haiku": 0.03,
+    "other": 0.01
+   },
+   "cost_usd": 10.6,
+   "requests": 55
+  },
+  {
+   "ts": 1794607200,
+   "pts": 1.22,
+   "non_local_pts": 0.22,
+   "by_family": {
+    "fable": 0.71,
+    "opus": 0.33,
+    "sonnet": 0.13,
+    "haiku": 0.04,
+    "other": 0.01
+   },
+   "cost_usd": 12.2,
+   "requests": 63
+  },
+  {
+   "ts": 1794610800,
+   "pts": 1.18,
+   "non_local_pts": 0.13,
+   "by_family": {
+    "fable": 0.68,
+    "opus": 0.32,
+    "sonnet": 0.13,
+    "haiku": 0.04,
+    "other": 0.01
+   },
+   "cost_usd": 11.8,
+   "requests": 61
+  },
+  {
+   "ts": 1794614400,
+   "pts": 1.23,
+   "non_local_pts": 0.74,
+   "by_family": {
+    "fable": 0.71,
+    "opus": 0.33,
+    "sonnet": 0.14,
+    "haiku": 0.04,
+    "other": 0.01
+   },
+   "cost_usd": 12.3,
+   "requests": 63
+  },
+  {
+   "ts": 1794618000,
+   "pts": 0.05,
+   "non_local_pts": 0.01,
+   "by_family": {
+    "fable": 0.03,
+    "opus": 0.01,
+    "sonnet": 0.01,
+    "haiku": 0.0,
+    "other": 0.0
+   },
+   "cost_usd": 0.5,
+   "requests": 2
+  },
+  {
+   "ts": 1794621600,
+   "pts": 0.09,
+   "non_local_pts": 0.01,
+   "by_family": {
+    "fable": 0.05,
+    "opus": 0.02,
+    "sonnet": 0.01,
+    "haiku": 0.0,
+    "other": 0.0
+   },
+   "cost_usd": 0.9,
+   "requests": 4
+  },
+  {
+   "ts": 1794625200,
+   "pts": 0.07,
+   "non_local_pts": 0.04,
+   "by_family": {
+    "fable": 0.04,
+    "opus": 0.02,
+    "sonnet": 0.01,
+    "haiku": 0.0,
+    "other": 0.0
+   },
+   "cost_usd": 0.7,
+   "requests": 3
+  },
+  {
+   "ts": 1794628800,
+   "pts": 0.07,
+   "non_local_pts": 0.03,
+   "by_family": {
+    "fable": 0.04,
+    "opus": 0.02,
+    "sonnet": 0.01,
+    "haiku": 0.0,
+    "other": 0.0
+   },
+   "cost_usd": 0.7,
+   "requests": 3
+  },
+  {
+   "ts": 1794632400,
+   "pts": 0.06,
+   "non_local_pts": 0.04,
+   "by_family": {
+    "fable": 0.03,
+    "opus": 0.02,
+    "sonnet": 0.01,
+    "haiku": 0.0,
+    "other": 0.0
+   },
+   "cost_usd": 0.6,
+   "requests": 3
+  },
+  {
+   "ts": 1794636000,
+   "pts": 0.04,
+   "non_local_pts": 0.0,
+   "by_family": {
+    "fable": 0.02,
+    "opus": 0.01,
+    "sonnet": 0.0,
+    "haiku": 0.0,
+    "other": 0.0
+   },
+   "cost_usd": 0.4,
+   "requests": 2
+  },
+  {
+   "ts": 1794639600,
+   "pts": 0.3,
+   "non_local_pts": 0.07,
+   "by_family": {
+    "fable": 0.17,
+    "opus": 0.08,
+    "sonnet": 0.03,
+    "haiku": 0.01,
+    "other": 0.0
+   },
+   "cost_usd": 3.0,
+   "requests": 15
+  },
+  {
+   "ts": 1794643200,
+   "pts": 0.17,
+   "non_local_pts": 0.14,
+   "by_family": {
+    "fable": 0.1,
+    "opus": 0.05,
+    "sonnet": 0.02,
+    "haiku": 0.01,
+    "other": 0.0
+   },
+   "cost_usd": 1.7,
+   "requests": 8
+  },
+  {
+   "ts": 1794646800,
+   "pts": 0.98,
+   "non_local_pts": 0.81,
+   "by_family": {
+    "fable": 0.57,
+    "opus": 0.26,
+    "sonnet": 0.11,
+    "haiku": 0.03,
+    "other": 0.01
+   },
+   "cost_usd": 9.8,
+   "requests": 50
+  },
+  {
+   "ts": 1794650400,
+   "pts": 1.61,
+   "non_local_pts": 0.44,
+   "by_family": {
+    "fable": 0.93,
+    "opus": 0.43,
+    "sonnet": 0.18,
+    "haiku": 0.05,
+    "other": 0.02
+   },
+   "cost_usd": 16.1,
+   "requests": 83
+  },
+  {
+   "ts": 1794654000,
+   "pts": 0.36,
+   "non_local_pts": 0.37,
+   "by_family": {
+    "fable": 0.21,
+    "opus": 0.1,
+    "sonnet": 0.04,
+    "haiku": 0.01,
+    "other": 0.0
+   },
+   "cost_usd": 3.6,
+   "requests": 18
+  },
+  {
+   "ts": 1794657600,
+   "pts": 0.36,
+   "non_local_pts": 0.12,
+   "by_family": {
+    "fable": 0.21,
+    "opus": 0.1,
+    "sonnet": 0.04,
+    "haiku": 0.01,
+    "other": 0.0
+   },
+   "cost_usd": 3.6,
+   "requests": 18
+  },
+  {
+   "ts": 1794661200,
+   "pts": 1.61,
+   "non_local_pts": 0.8,
+   "by_family": {
+    "fable": 0.93,
+    "opus": 0.43,
+    "sonnet": 0.18,
+    "haiku": 0.05,
+    "other": 0.02
+   },
+   "cost_usd": 16.1,
+   "requests": 83
+  },
+  {
+   "ts": 1794664800,
+   "pts": 1.45,
+   "non_local_pts": 0.51,
+   "by_family": {
+    "fable": 0.84,
+    "opus": 0.39,
+    "sonnet": 0.16,
+    "haiku": 0.04,
+    "other": 0.01
+   },
+   "cost_usd": 14.5,
+   "requests": 75
+  },
+  {
+   "ts": 1794668400,
+   "pts": 0.83,
+   "non_local_pts": 0.16,
+   "by_family": {
+    "fable": 0.48,
+    "opus": 0.22,
+    "sonnet": 0.09,
+    "haiku": 0.02,
+    "other": 0.01
+   },
+   "cost_usd": 8.3,
+   "requests": 43
+  },
+  {
+   "ts": 1794672000,
+   "pts": 0.56,
+   "non_local_pts": 0.31,
+   "by_family": {
+    "fable": 0.32,
+    "opus": 0.15,
+    "sonnet": 0.06,
+    "haiku": 0.02,
+    "other": 0.01
+   },
+   "cost_usd": 5.6,
+   "requests": 29
+  },
+  {
+   "ts": 1794675600,
+   "pts": 1.49,
+   "non_local_pts": 0.33,
+   "by_family": {
+    "fable": 0.86,
+    "opus": 0.4,
+    "sonnet": 0.16,
+    "haiku": 0.04,
+    "other": 0.01
+   },
+   "cost_usd": 14.9,
+   "requests": 77
+  },
+  {
+   "ts": 1794679200,
+   "pts": 1.14,
+   "non_local_pts": 0.5,
+   "by_family": {
+    "fable": 0.66,
+    "opus": 0.31,
+    "sonnet": 0.13,
+    "haiku": 0.03,
+    "other": 0.01
+   },
+   "cost_usd": 11.4,
+   "requests": 59
+  },
+  {
+   "ts": 1794682800,
+   "pts": 1.13,
+   "non_local_pts": 1.0,
+   "by_family": {
+    "fable": 0.66,
+    "opus": 0.31,
+    "sonnet": 0.12,
+    "haiku": 0.03,
+    "other": 0.01
+   },
+   "cost_usd": 11.3,
+   "requests": 58
+  },
+  {
+   "ts": 1794686400,
+   "pts": 1.72,
+   "non_local_pts": 1.2,
+   "by_family": {
+    "fable": 1.0,
+    "opus": 0.46,
+    "sonnet": 0.19,
+    "haiku": 0.05,
+    "other": 0.02
+   },
+   "cost_usd": 17.2,
+   "requests": 89
+  },
+  {
+   "ts": 1794690000,
+   "pts": 1.23,
+   "non_local_pts": 0.57,
+   "by_family": {
+    "fable": 0.71,
+    "opus": 0.33,
+    "sonnet": 0.14,
+    "haiku": 0.04,
+    "other": 0.01
+   },
+   "cost_usd": 12.3,
+   "requests": 63
+  },
+  {
+   "ts": 1794693600,
+   "pts": 1.97,
+   "non_local_pts": 0.29,
+   "by_family": {
+    "fable": 1.14,
+    "opus": 0.53,
+    "sonnet": 0.22,
+    "haiku": 0.06,
+    "other": 0.02
+   },
+   "cost_usd": 19.7,
+   "requests": 102
+  },
+  {
+   "ts": 1794697200,
+   "pts": 1.55,
+   "non_local_pts": 0.39,
+   "by_family": {
+    "fable": 0.9,
+    "opus": 0.42,
+    "sonnet": 0.17,
+    "haiku": 0.05,
+    "other": 0.02
+   },
+   "cost_usd": 15.5,
+   "requests": 80
+  },
+  {
+   "ts": 1794700800,
+   "pts": 0.59,
+   "non_local_pts": 0.65,
+   "by_family": {
+    "fable": 0.34,
+    "opus": 0.16,
+    "sonnet": 0.06,
+    "haiku": 0.02,
+    "other": 0.01
+   },
+   "cost_usd": 5.9,
+   "requests": 30
+  },
+  {
+   "ts": 1794704400,
+   "pts": 0.05,
+   "non_local_pts": 0.03,
+   "by_family": {
+    "fable": 0.03,
+    "opus": 0.01,
+    "sonnet": 0.01,
+    "haiku": 0.0,
+    "other": 0.0
+   },
+   "cost_usd": 0.5,
+   "requests": 2
+  },
+  {
+   "ts": 1794708000,
+   "pts": 0.05,
+   "non_local_pts": 0.0,
+   "by_family": {
+    "fable": 0.03,
+    "opus": 0.01,
+    "sonnet": 0.01,
+    "haiku": 0.0,
+    "other": 0.0
+   },
+   "cost_usd": 0.5,
+   "requests": 2
+  },
+  {
+   "ts": 1794711600,
+   "pts": 0.05,
+   "non_local_pts": 0.0,
+   "by_family": {
+    "fable": 0.03,
+    "opus": 0.01,
+    "sonnet": 0.01,
+    "haiku": 0.0,
+    "other": 0.0
+   },
+   "cost_usd": 0.5,
+   "requests": 2
+  },
+  {
+   "ts": 1794715200,
+   "pts": 0.09,
+   "non_local_pts": 0.01,
+   "by_family": {
+    "fable": 0.05,
+    "opus": 0.02,
+    "sonnet": 0.01,
+    "haiku": 0.0,
+    "other": 0.0
+   },
+   "cost_usd": 0.9,
+   "requests": 4
+  },
+  {
+   "ts": 1794718800,
+   "pts": 0.05,
+   "non_local_pts": 0.0,
+   "by_family": {
+    "fable": 0.03,
+    "opus": 0.01,
+    "sonnet": 0.01,
+    "haiku": 0.0,
+    "other": 0.0
+   },
+   "cost_usd": 0.5,
+   "requests": 2
+  },
+  {
+   "ts": 1794722400,
+   "pts": 0.04,
+   "non_local_pts": 0.02,
+   "by_family": {
+    "fable": 0.02,
+    "opus": 0.01,
+    "sonnet": 0.0,
+    "haiku": 0.0,
+    "other": 0.0
+   },
+   "cost_usd": 0.4,
+   "requests": 2
+  },
+  {
+   "ts": 1794726000,
+   "pts": 0.55,
+   "non_local_pts": 0.26,
+   "by_family": {
+    "fable": 0.32,
+    "opus": 0.15,
+    "sonnet": 0.06,
+    "haiku": 0.02,
+    "other": 0.01
+   },
+   "cost_usd": 5.5,
+   "requests": 28
+  },
+  {
+   "ts": 1794729600,
+   "pts": 0.22,
+   "non_local_pts": 0.08,
+   "by_family": {
+    "fable": 0.13,
+    "opus": 0.06,
+    "sonnet": 0.02,
+    "haiku": 0.01,
+    "other": 0.0
+   },
+   "cost_usd": 2.2,
+   "requests": 11
+  },
+  {
+   "ts": 1794733200,
+   "pts": 1.29,
+   "non_local_pts": 0.58,
+   "by_family": {
+    "fable": 0.75,
+    "opus": 0.35,
+    "sonnet": 0.14,
+    "haiku": 0.04,
+    "other": 0.01
+   },
+   "cost_usd": 12.9,
+   "requests": 67
+  }
+ ]
+}

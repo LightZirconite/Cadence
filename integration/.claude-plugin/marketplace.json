@@ -1,0 +1,12 @@
+{
+  "name": "cadence",
+  "owner": { "name": "LightZirconite" },
+  "description": "Cadence: suivi et prévision du quota Claude (marketplace local)",
+  "plugins": [
+    {
+      "name": "cld-help",
+      "source": "./claude-plugin",
+      "description": "Cadence pour Claude: jauge dans la ligne d'aide, panneau, commande /quota et contexte de quota au démarrage des sessions"
+    }
+  ]
+}

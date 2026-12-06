@@ -1,0 +1,19 @@
+{
+ "bucket": "day",
+ "points": [
+  {
+   "ts": 1794513600,
+   "pts": 39.4,
+   "non_local_pts": 5.15,
+   "by_family": {
+    "fable": 22.84,
+    "opus": 10.64,
+    "sonnet": 4.33,
+    "haiku": 1.19,
+    "other": 0.39
+   },
+   "cost_usd": 394.0,
+   "requests": 2048
+  }
+ ]
+}

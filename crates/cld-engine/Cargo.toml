@@ -1,0 +1,22 @@
+[package]
+name = "cld-engine"
+version = "0.1.0"
+edition = "2021"
+description = "Pure forecasting engine for Claude quota meters"
+license = "MIT"
+
+[features]
+# Exposes the synthetic data generator (`cld_engine::synth`) outside the crate's own tests,
+# for the `synth_backtest` example.
+synth = []
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+jiff = "0.2"
+
+[dev-dependencies]
+serde_json = "1"
+
+[[example]]
+name = "synth_backtest"
+required-features = ["synth"]

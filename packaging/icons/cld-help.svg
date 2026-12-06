@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Cadence: a gauge arc. Original mark, drawn for this project. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#26304F"/>
+      <stop offset="1" stop-color="#141A2C"/>
+    </linearGradient>
+    <linearGradient id="arc" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#4F7CFF"/>
+      <stop offset="1" stop-color="#8FB0FF"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)"/>
+  <path d="M 35.72 92.28 A 40 40 0 1 1 92.28 92.28" fill="none" stroke="#46527A" stroke-width="14" stroke-linecap="round"/>
+  <path d="M 35.72 92.28 A 40 40 0 1 1 94.00 37.55" fill="none" stroke="url(#arc)" stroke-width="14" stroke-linecap="round"/>
+  <line x1="64" y1="64" x2="84.25" y2="46.14" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="64" cy="64" r="8" fill="#FFFFFF"/>
+</svg>

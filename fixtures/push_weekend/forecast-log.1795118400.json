@@ -1,0 +1,36 @@
+{
+ "meter": "weekly_all",
+ "window_start": 1794513600,
+ "window_end": 1795118400,
+ "complete": false,
+ "final_pct": null,
+ "points": [
+  {
+   "ts": 1794535200,
+   "used": 3.9,
+   "p10": 66.7,
+   "p50": 87.9,
+   "p90": 111.2,
+   "p_hit": 0.21,
+   "method": "linear"
+  },
+  {
+   "ts": 1794556800,
+   "used": 4.6,
+   "p10": 72.9,
+   "p50": 93.3,
+   "p90": 115.8,
+   "p_hit": 0.33,
+   "method": "linear"
+  },
+  {
+   "ts": 1794578400,
+   "used": 10.6,
+   "p10": 76.2,
+   "p50": 95.8,
+   "p90": 117.4,
+   "p_hit": 0.38,
+   "method": "linear"
+  }
+ ]
+}

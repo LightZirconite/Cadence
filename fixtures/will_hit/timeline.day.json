@@ -1,0 +1,47 @@
+{
+ "bucket": "day",
+ "points": [
+  {
+   "ts": 1794513600,
+   "pts": 13.3,
+   "non_local_pts": 4.91,
+   "by_family": {
+    "fable": 7.71,
+    "opus": 3.58,
+    "sonnet": 1.45,
+    "haiku": 0.41,
+    "other": 0.14
+   },
+   "cost_usd": 133.0,
+   "requests": 691
+  },
+  {
+   "ts": 1794600000,
+   "pts": 17.8,
+   "non_local_pts": 7.73,
+   "by_family": {
+    "fable": 10.29,
+    "opus": 4.8,
+    "sonnet": 1.97,
+    "haiku": 0.52,
+    "other": 0.16
+   },
+   "cost_usd": 178.0,
+   "requests": 925
+  },
+  {
+   "ts": 1794686400,
+   "pts": 9.45,
+   "non_local_pts": 4.08,
+   "by_family": {
+    "fable": 5.48,
+    "opus": 2.53,
+    "sonnet": 1.05,
+    "haiku": 0.29,
+    "other": 0.1
+   },
+   "cost_usd": 94.5,
+   "requests": 491
+  }
+ ]
+}

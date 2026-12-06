@@ -1,0 +1,46 @@
+{
+ "checks": [
+  {
+   "id": "daemon",
+   "ok": true,
+   "title": "Collecteur",
+   "detail": "Actif, dernier cycle il y a 25 s.",
+   "fix": null
+  },
+  {
+   "id": "mod",
+   "ok": false,
+   "title": "Module Claude",
+   "detail": "Pas encore de mesure reçue du module.",
+   "fix": "Ouvre Claude Desktop puis la page Usage une fois."
+  },
+  {
+   "id": "desktop_history",
+   "ok": true,
+   "title": "Historique Claude Desktop",
+   "detail": "2 880 mesures sur 30 jours.",
+   "fix": null
+  },
+  {
+   "id": "transcripts",
+   "ok": false,
+   "title": "Transcriptions",
+   "detail": "Import en cours : 412 / 1 630 fichiers.",
+   "fix": null
+  },
+  {
+   "id": "database",
+   "ok": true,
+   "title": "Base de données",
+   "detail": "9,4 Mo.",
+   "fix": null
+  },
+  {
+   "id": "freshness",
+   "ok": true,
+   "title": "Fraîcheur du quota",
+   "detail": "Dernière mesure il y a 4 min.",
+   "fix": null
+  }
+ ]
+}

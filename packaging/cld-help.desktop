@@ -1,0 +1,23 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Cadence
+GenericName=Suivi du quota Claude
+GenericName[en]=Claude quota tracker
+Comment=Prévision et suivi du quota hebdomadaire de Claude
+Comment[en]=Forecast and tracking of the weekly Claude quota
+Keywords=quota;claude;limite;usage;prévision;semaine;budget;fable;
+Keywords[fr]=quota;claude;limite;usage;prévision;semaine;budget;fable;
+Keywords[en]=quota;claude;limit;usage;forecast;week;budget;fable;
+Exec=cld-help
+Icon=cld-help
+Terminal=false
+StartupNotify=false
+StartupWMClass=cld-help
+Categories=Utility;
+Actions=Refresh;
+
+[Desktop Action Refresh]
+Name=Rafraîchir les mesures
+Name[en]=Refresh readings
+Exec=cld refresh

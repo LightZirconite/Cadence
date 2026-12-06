@@ -1,0 +1,46 @@
+{
+ "checks": [
+  {
+   "id": "daemon",
+   "ok": false,
+   "title": "Collecteur",
+   "detail": "Arrêté depuis 6 h 36.",
+   "fix": "systemctl --user start cld-help.service"
+  },
+  {
+   "id": "mod",
+   "ok": true,
+   "title": "Module Claude",
+   "detail": "Installé, dernière mesure il y a 4 min.",
+   "fix": null
+  },
+  {
+   "id": "desktop_history",
+   "ok": true,
+   "title": "Historique Claude Desktop",
+   "detail": "2 880 mesures sur 30 jours.",
+   "fix": null
+  },
+  {
+   "id": "transcripts",
+   "ok": true,
+   "title": "Transcriptions",
+   "detail": "1 630 fichiers, 56 120 requêtes uniques.",
+   "fix": null
+  },
+  {
+   "id": "database",
+   "ok": true,
+   "title": "Base de données",
+   "detail": "48,3 Mo, intégrité vérifiée.",
+   "fix": null
+  },
+  {
+   "id": "freshness",
+   "ok": false,
+   "title": "Fraîcheur du quota",
+   "detail": "Dernière mesure il y a 6 h 36.",
+   "fix": "Démarre le collecteur, puis ouvre Claude."
+  }
+ ]
+}

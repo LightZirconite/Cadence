@@ -1,0 +1,8 @@
+{
+  "name": "cld-help",
+  "version": "0.1.0",
+  "description": "Cadence: nourrit le suivi du quota Claude (cld) et l'affiche dans Claude: bouton, panneau, /quota, contexte de session",
+  "author": { "name": "LightZirconite" },
+  "license": "MIT",
+  "types": "./types/index.d.ts"
+}

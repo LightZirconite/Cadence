@@ -1,0 +1,96 @@
+{
+ "tz": "Europe/Paris",
+ "safety_margin_pts": 3.0,
+ "day_start_hour": 4,
+ "busy_hours": [
+  8,
+  17
+ ],
+ "plan": "ultra",
+ "plans": {
+  "pro": {
+   "label": "Pro",
+   "price_eur": 20.0,
+   "capacity": 1.0,
+   "selectable": true
+  },
+  "max": {
+   "label": "Max",
+   "price_eur": 100.0,
+   "capacity": 5.0,
+   "selectable": true
+  },
+  "ultra": {
+   "label": "Ultra",
+   "price_eur": 200.0,
+   "capacity": 10.0,
+   "selectable": true
+  }
+ },
+ "prices": {
+  "fable": [
+   8.0,
+   40.0,
+   10.0,
+   16.0,
+   0.2
+  ],
+  "opus": [
+   4.0,
+   20.0,
+   5.0,
+   8.0,
+   0.2
+  ],
+  "sonnet": [
+   2.0,
+   10.0,
+   2.5,
+   4.0,
+   0.1
+  ],
+  "haiku": [
+   0.1,
+   0.5,
+   0.125,
+   0.2,
+   0.01
+  ]
+ },
+ "usd_to_eur": 0.92,
+ "default_pts_per_usd": 0.1,
+ "inform_claude": true,
+ "notify": {
+  "enabled": true,
+  "thresholds": true,
+  "threshold_values": [
+   80.0,
+   90.0,
+   95.0,
+   100.0
+  ],
+  "p_hit": true,
+  "burst": true,
+  "burst_pts": 4.0,
+  "burst_cooldown_min": 30,
+  "reset_reminder": true,
+  "reset_reminder_hours": [
+   24,
+   6,
+   2
+  ],
+  "waste_min_pts": 5.0,
+  "reset_done": true
+ },
+ "gui": {
+  "close_to_tray": true
+ },
+ "scoped_families": [
+  "fable"
+ ],
+ "tz_effective": "Europe/Paris",
+ "claude_dir": "~/.claude",
+ "claude_desktop_dir": "~/.config/Claude",
+ "claude_json": "~/.claude.json",
+ "claude_switch_dir": "~/.claude-switch"
+}

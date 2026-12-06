@@ -1,0 +1,27 @@
+[package]
+name = "cld-core"
+version = "0.1.0"
+edition = "2021"
+description = "Collector, storage, JSON API and CLI for Cadence (Claude quota tracker)"
+license = "MIT"
+
+[lib]
+name = "cld_core"
+path = "src/lib.rs"
+
+[[bin]]
+name = "cld"
+path = "src/main.rs"
+
+[dependencies]
+cld-engine = { path = "../cld-engine" }
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+jiff = "0.2"
+libc = "0.2"
+memchr = "2"
+notify = { version = "8", default-features = false }
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"

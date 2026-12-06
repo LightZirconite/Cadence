@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Cadence
+Comment=Icône de suivi du quota Claude dans la zone de notification
+Comment[en]=Claude quota tracker in the system tray
+Exec=cld-help --tray
+Icon=cld-help
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+X-KDE-autostart-after=panel

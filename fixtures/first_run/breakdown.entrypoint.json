@@ -1,0 +1,78 @@
+{
+ "from": 1792246680,
+ "to": 1794838680,
+ "by": "entrypoint",
+ "total": {
+  "pts": 24.0,
+  "cost_usd": 240.0,
+  "input": 216000,
+  "output": 624000,
+  "cache_write": 12480000,
+  "cache_read": 146400000,
+  "requests": 983,
+  "session_hours": 14.9
+ },
+ "rows": [
+  {
+   "key": "claude-desktop",
+   "label": "Claude Desktop",
+   "pts": 14.6,
+   "cost_usd": 146.4,
+   "input": 131760,
+   "output": 380640,
+   "cache_write": 7612800,
+   "cache_read": 89304000,
+   "requests": 600,
+   "session_hours": 9.1,
+   "human_hours": 3.3,
+   "autonomous_hours": 2.2,
+   "share": 0.61
+  },
+  {
+   "key": "cli",
+   "label": "Terminal (CLI)",
+   "pts": 6.5,
+   "cost_usd": 64.8,
+   "input": 58320,
+   "output": 168480,
+   "cache_write": 3369600,
+   "cache_read": 39528000,
+   "requests": 265,
+   "session_hours": 4.0,
+   "human_hours": 1.4,
+   "autonomous_hours": 1.0,
+   "share": 0.27
+  },
+  {
+   "key": "sdk-ts",
+   "label": "SDK / agents",
+   "pts": 1.9,
+   "cost_usd": 19.2,
+   "input": 17280,
+   "output": 49920,
+   "cache_write": 998400,
+   "cache_read": 11712000,
+   "requests": 78,
+   "session_hours": 1.2,
+   "human_hours": 0.4,
+   "autonomous_hours": 0.3,
+   "share": 0.08
+  },
+  {
+   "key": "claude-vscode",
+   "label": "VS Code",
+   "pts": 1.0,
+   "cost_usd": 9.6,
+   "input": 8640,
+   "output": 24960,
+   "cache_write": 499200,
+   "cache_read": 5856000,
+   "requests": 39,
+   "session_hours": 0.6,
+   "human_hours": 0.2,
+   "autonomous_hours": 0.1,
+   "share": 0.04
+  }
+ ],
+ "note": "Points estimés depuis les jetons locaux ; l'usage hors de cette machine n'est pas compté."
+}
