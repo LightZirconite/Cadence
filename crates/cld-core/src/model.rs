@@ -364,6 +364,8 @@ pub struct GrantRow {
     pub created_at: i64,
     /// When it was used (null while it is not): seen on the meter, or marked by hand.
     pub used_at: Option<i64>,
+    /// Local day on which the user plans to use it, "YYYY-MM-DD" (null when none).
+    pub planned_day: Option<String>,
     /// "available" | "used" | "expired".
     pub state: String,
 }

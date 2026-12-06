@@ -505,6 +505,7 @@ void Backend::answerFixture(int id, const QString &method, const QVariantMap &ar
                                                    {QStringLiteral("expires_at"), expires},
                                                    {QStringLiteral("created_at"), nowS},
                                                    {QStringLiteral("used_at"), QVariant()},
+                                                   {QStringLiteral("planned_day"), QVariant()},
                                                    {QStringLiteral("state"), QStringLiteral("available")}});
         } else if (!positional.isEmpty()) {
             const int rid = positional.first().toInt();
@@ -514,6 +515,10 @@ void Backend::answerFixture(int id, const QString &method, const QVariantMap &ar
                     continue;
                 if (method == QLatin1String("reset-remove")) {
                     m_fixtureResets.removeAt(i);
+                } else if (method == QLatin1String("reset-plan")) {
+                    const QString day = args.value(QStringLiteral("date")).toString();
+                    row[QStringLiteral("planned_day")] = day == QLatin1String("none") || day.isEmpty() ? QVariant() : QVariant(day);
+                    m_fixtureResets[i] = row;
                 } else if (method == QLatin1String("reset-use")) {
                     row[QStringLiteral("used_at")] = nowS;
                     row[QStringLiteral("state")] = QStringLiteral("used");

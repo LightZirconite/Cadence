@@ -7,6 +7,9 @@ import Cadence
 // against the plan, today what is spent against what was planned this morning, the following
 // days their budget. Today and the following days can be marked "à fond" or "absent"
 // (`cld api day-set`): the engine then shares the budget out again between the other days.
+// With a limit reset in reserve, a day can also be the one it will be used on
+// (`cld api reset-plan`): everything up to 100 can then be spent before it, and the meter
+// restarts from zero that day.
 Card {
     id: plan
     property var meter: null    // the primary MeterOutput
@@ -29,11 +32,20 @@ Card {
         return t ? Math.max(0, t.budget_pts - t.actual_pts) : 0
     }
 
+    // Limit resets held (declared in the settings). The one a day switch acts on: the one
+    // already planned (it moves), else a weekly one, else the first.
+    readonly property var grants: ((Backend.dashboard.engine || {}).resets || {}).grants || []
+    readonly property bool canPlanReset: grants.length > 0 && canSetModes
+    readonly property var grantToPlan: grants.find(g => g.planned_at) || grants.find(g => g.kind === "weekly") || grants[0] || null
+    function grantOn(d) { return grants.find(g => g.planned_at && g.planned_at >= d.start && g.planned_at < d.end) || null }
+
     // A `day-set` in flight: the switch shows the requested mode at once, the numbers follow
     // with the recomputed dashboard.
     property string pendingDate: ""
     property string pendingMode: ""
     property int pendingId: -1
+    // A `reset-plan` in flight on that day: "on" | "off" | "".
+    property string pendingReset: ""
 
     // Local date of a day of the plan, as `day-set --date` expects it. A day starts at the
     // rollover hour, so a first day cut by the window bounds may begin after midnight.
@@ -43,27 +55,45 @@ Card {
         if (pendingId >= 0 || pendingDate.length > 0) return
         pendingDate = isoDate(d)
         pendingMode = mode
+        pendingReset = ""
         pendingId = Backend.setDayMode(pendingDate, mode)
+    }
+    // Plan the reset on that day, or forget the plan when it is already there.
+    function planReset(d) {
+        if (pendingId >= 0 || pendingDate.length > 0) return
+        const on = grantOn(d)
+        const g = on || grantToPlan
+        if (!g) return
+        pendingDate = isoDate(d)
+        pendingMode = d.mode || "normal"
+        pendingReset = on ? "off" : "on"
+        pendingId = Backend.call("reset-plan", { _: [g.id], date: on ? "none" : pendingDate })
     }
     Connections {
         target: Backend
         function onResult(id, data) {
             if (id !== plan.pendingId) return
             plan.pendingId = -1
+            if (plan.pendingReset.length > 0) {
+                // the plan of the week depends on it: recompute (the demonstration data cannot)
+                if (Backend.fixtureMode) { plan.pendingDate = ""; plan.pendingReset = ""; return }
+                Backend.refresh()
+            }
             giveUp.restart()
         }
         function onFailed(id, message) {
             if (id !== plan.pendingId) return
             plan.pendingId = -1
             plan.pendingDate = ""
+            plan.pendingReset = ""
             Backend.toast("Le jour n'a pas pu être modifié : " + message)
         }
         function onDashboardChanged() {
-            if (plan.pendingId < 0) { plan.pendingDate = ""; giveUp.stop() }
+            if (plan.pendingId < 0) { plan.pendingDate = ""; plan.pendingReset = ""; giveUp.stop() }
         }
     }
     // No new dashboard after the answer (the recomputation failed): back to what is known.
-    Timer { id: giveUp; interval: 8000; onTriggered: plan.pendingDate = "" }
+    Timer { id: giveUp; interval: 8000; onTriggered: { plan.pendingDate = ""; plan.pendingReset = "" } }
 
     title: "Plan de la semaine"
     subtitle: "Ce que tu peux dépenser chaque jour pour finir la semaine à " + Fmt.pct(target) + " · 1 point = 1 % du quota de la semaine"
@@ -82,7 +112,8 @@ Card {
         property bool iconShown: true
         readonly property alias hovered: swArea.containsMouse
         signal picked()
-        width: 36
+        // three switches when a reset can be planned: narrower, to fit the smallest card
+        width: plan.canPlanReset ? 28 : 36
         height: 24
         radius: 8
         opacity: busy ? 0.5 : 1
@@ -150,6 +181,9 @@ Card {
                     readonly property string mode: pending ? plan.pendingMode : (dd.mode || "normal")
                     readonly property bool intense: mode === "intense"
                     readonly property bool away: mode === "away"
+                    // the limit reset planned on this day, if any (the requested state while it is sent)
+                    readonly property var grant: plan.grantOn(dd)
+                    readonly property bool reset: pending && plan.pendingReset.length > 0 ? plan.pendingReset === "on" : !!grant
                     readonly property real planned: dd.planned_pts !== undefined ? dd.planned_pts : dd.budget_pts
                     readonly property bool moved: plan.planMoved && !past && !today
                                                   && Fmt.num(planned, 1) !== Fmt.num(dd.budget_pts, 1)
@@ -167,7 +201,7 @@ Card {
 
                     HoverHandler { id: cardHover }
                     Tip {
-                        visible: cardHover.hovered && !pushSw.hovered && !awaySw.hovered
+                        visible: cardHover.hovered && !pushSw.hovered && !awaySw.hovered && !resetSw.hovered
                         text: {
                             const d = dc.dd
                             const pts = v => Fmt.num(v, 1) + "\u00a0pts"   // one decimal, like the card
@@ -181,6 +215,7 @@ Card {
                                      + pts(plan.todayLeft) + " d'ici la fin de la journée en restant sur la cible ; le compteur serait alors à "
                                      + Fmt.pct(d.end_pct_budget) + "."
                             let s = Name + " : budget de " + pts(d.budget_pts)
+                            if (dc.grant) s = Name + " : reset prévu ce matin-là, le compteur repart de zéro. Budget de " + pts(d.budget_pts)
                             if (dc.moved) s += " (" + pts(dc.planned) + " prévus ce matin)"
                             s += ". À ton rythme habituel tu en dépenserais " + pts(d.expected_pts)
                                + ". En suivant le plan, le compteur serait à " + Fmt.pct(d.end_pct_budget) + " en fin de journée."
@@ -208,9 +243,9 @@ Card {
                             Text {
                                 anchors.right: parent.right
                                 anchors.baseline: dayName.baseline
-                                visible: dc.intense && dayName.implicitWidth + implicitWidth + 6 <= parent.width
-                                text: "à fond"
-                                color: Theme.opportunity
+                                visible: (dc.intense || dc.reset) && dayName.implicitWidth + implicitWidth + 6 <= parent.width
+                                text: dc.reset ? "reset" : "à fond"
+                                color: dc.reset ? Theme.accent : Theme.opportunity
                                 font.pixelSize: Theme.fsMicro
                                 font.weight: Font.DemiBold
                             }
@@ -292,6 +327,29 @@ Card {
                                          : "Absent : tu ne seras pas là ce jour-là. Son budget va aux autres jours."
                             onPicked: plan.setMode(dc.dd, dc.away ? "normal" : "away")
                         }
+                        ModeSwitch {
+                            id: resetSw
+                            visible: plan.canPlanReset
+                            icon: "refresh"
+                            iconShown: dc.shown(modeRow.x + x + 6, modeRow.x + x + width - 6)
+                            on: dc.reset
+                            busy: plan.pendingDate.length > 0
+                            tint: Theme.accent
+                            tip: {
+                                if (dc.grant)
+                                    return dc.grant.label + " prévu ce jour-là. " + dc.grant.advice + "\nCliquer pour ne plus le prévoir."
+                                const g = plan.grantToPlan
+                                if (!g) return ""
+                                if (g.kind !== "weekly")
+                                    return "Prévoir mon " + g.label.charAt(0).toLowerCase() + g.label.slice(1) + " ce jour-là : Cadence dira ce qu'il rendra."
+                                const gain = dc.dd.reset_gain_pts || 0
+                                return "Prévoir mon reset ce jour-là : "
+                                     + (gain >= 10 ? "jusqu'à +" + Fmt.num(gain, 0) + "\u00a0pts à consommer cette semaine."
+                                                   : "presque sans effet ce jour-là (pas assez à rendre, ou plus assez de temps après).")
+                                     + "\nAvant ce jour tu peux tout dépenser jusqu'à 100\u00a0%, puis le compteur repart de zéro."
+                            }
+                            onPicked: plan.planReset(dc.dd)
+                        }
                     }
                 }
             }
@@ -307,8 +365,11 @@ Card {
         Text { text: "à fond"; color: Theme.text2; font.pixelSize: Theme.fsSmall; font.weight: Font.Medium; Layout.alignment: Qt.AlignTop }
         Icon { name: "moon"; size: 14; color: Theme.text2; Layout.alignment: Qt.AlignTop; Layout.topMargin: 1; Layout.leftMargin: 6 }
         Text { text: "absent"; color: Theme.text2; font.pixelSize: Theme.fsSmall; font.weight: Font.Medium; Layout.alignment: Qt.AlignTop }
+        Icon { visible: plan.canPlanReset; name: "refresh"; size: 14; color: Theme.accent; Layout.alignment: Qt.AlignTop; Layout.topMargin: 1; Layout.leftMargin: 6 }
+        Text { visible: plan.canPlanReset; text: "reset"; color: Theme.text2; font.pixelSize: Theme.fsSmall; font.weight: Font.Medium; Layout.alignment: Qt.AlignTop }
         Text {
-            text: "Dis quand tu veux pousser ou quand tu ne seras pas là : le budget des autres jours s'adapte."
+            text: plan.canPlanReset ? "Dis quand tu veux pousser, quand tu ne seras pas là, ou quel jour tu comptes utiliser ton reset : le budget des autres jours s'adapte."
+                                    : "Dis quand tu veux pousser ou quand tu ne seras pas là : le budget des autres jours s'adapte."
             color: Theme.text3
             font.pixelSize: Theme.fsSmall
             wrapMode: Text.WordWrap

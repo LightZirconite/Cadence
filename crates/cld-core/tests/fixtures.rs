@@ -87,7 +87,7 @@ fn fixtures_match_the_api_types() {
             "forecast-log" => roundtrip::<ForecastLog>(f, &v),
             "doctor" => roundtrip::<Doctor>(f, &v),
             "calendar-list" | "calendar-add" | "calendar-remove" => roundtrip::<CalendarList>(f, &v),
-            "reset-list" | "reset-add" | "reset-remove" | "reset-use" => roundtrip::<GrantList>(f, &v),
+            "reset-list" | "reset-add" | "reset-remove" | "reset-use" | "reset-plan" => roundtrip::<GrantList>(f, &v),
             "day-list" => roundtrip::<DayList>(f, &v),
             "day-set" => roundtrip::<DaySet>(f, &v),
             "config-get" | "config-set" => serde_json::from_value::<cld_core::config::Config>(v.clone()).map(|_| ()).map_err(|e| format!("{}: {e}", f.display())),

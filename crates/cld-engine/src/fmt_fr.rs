@@ -117,6 +117,12 @@ pub(crate) fn absolute(tz: &Tz, ts: i64) -> String {
     )
 }
 
+/// "samedi 12 déc.".
+pub(crate) fn day_long(tz: &Tz, ts: i64) -> String {
+    let l = tz.local(ts);
+    format!("{} {} {}", weekday(l.wd), l.mday, MONTHS[(l.month as usize).clamp(1, 12) - 1])
+}
+
 /// ("aujourd'hui" | "demain" | weekday, "21 h") for "{jour} vers {heure}", rounded to the hour.
 pub(crate) fn day_and_hour(tz: &Tz, ts: i64, now: i64) -> (String, String) {
     let r = ts + 1800 - (ts + 1800).rem_euclid(3600);

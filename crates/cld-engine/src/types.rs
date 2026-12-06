@@ -53,6 +53,9 @@ pub struct ResetGrant {
     pub kind: String,
     /// When it expires unused; None when unknown.
     pub expires_at: Option<i64>,
+    /// Start of the local day on which the user plans to use it (a day of the plan, like the
+    /// "away" and "intense" day modes); None when no day is planned.
+    pub planned_at: Option<i64>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -431,6 +434,13 @@ pub struct DayPlan {
     /// Past days: "ok" | "over" | "under" (actual against the initial plan). Today: "over" once
     /// the points consumed exceed `planned_pts`, else "ok". Empty for future days.
     pub status: String,
+    /// The user plans to use a weekly limit reset at the start of this day: the budgets before
+    /// it add up to 100 (the reset gives everything back), those from this day on to the target.
+    pub planned_reset: bool,
+    /// Points a weekly limit reset used at the start of this day (today: once the meter reaches
+    /// 100, tonight at the latest) would add to what can be consumed before the weekly slot, at the fastest pace the history shows:
+    /// `meter then + usable after - 100`, between 0 and 100. 0 for past days.
+    pub reset_gain_pts: f64,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -518,7 +528,8 @@ pub struct GrantOutput {
     pub expires_at: Option<i64>,
     /// Points it would give back on each meter if used now (empty when the meter is not measured).
     pub gives_back: Vec<MeterValue>,
-    /// "now" (use it now) | "soon" (use it before it expires, inside this window) | "hold".
+    /// "now" (use it now) | "soon" (use it before it expires, inside this window) | "planned"
+    /// (the user chose a day: see `plan`) | "hold".
     pub action: String,
     /// A few words: "à utiliser maintenant", "à garder pour quand tu atteins 100 %".
     pub summary: String,
@@ -526,6 +537,34 @@ pub struct GrantOutput {
     pub advice: String,
     /// Deadline of the action when there is one (the expiry).
     pub use_by: Option<i64>,
+    /// Start of the day the user planned for it (`ResetGrant::planned_at`), when still ahead.
+    pub planned_at: Option<i64>,
+    /// What using it on the planned day brings and loses; None when no day is planned in the
+    /// current window.
+    pub plan: Option<GrantPlan>,
+}
+
+/// The prognosis of a limit reset planned on a day of the current window.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct GrantPlan {
+    /// When it would be used: the start of the planned day, now when that day is today.
+    pub at: i64,
+    /// Points it adds to what can be consumed before the weekly slot.
+    pub gain_pts: f64,
+    /// Meter value expected when it is used, spending freely until then (what it gives back).
+    pub meter_then_pct: f64,
+    /// Points of the fresh allowance there is time to consume before the weekly slot.
+    pub usable_after_pts: f64,
+    /// Points it does not bring on that day: `100 - gain` for a weekly reset (a full allowance
+    /// is what it can bring at best), `given back - gain` for a scoped one.
+    pub lost_pts: f64,
+    /// A day of the window that brings at least 10 points more, when there is one.
+    pub best_at: Option<i64>,
+    pub best_gain_pts: f64,
+    /// "good" | "poor" (another day brings more, or it brings almost nothing) | "expired" (it
+    /// expires before the planned day).
+    pub verdict: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

@@ -3425,6 +3425,8 @@
       "planned_pts": 4.6,
       "expected_pts": 5.1,
       "status": "ok",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 5.1,
       "end_pct_expected": 5.1
      },
@@ -3439,6 +3441,8 @@
       "planned_pts": 12.1,
       "expected_pts": 11.8,
       "status": "ok",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 16.9,
       "end_pct_expected": 16.9
      },
@@ -3453,6 +3457,8 @@
       "planned_pts": 19.4,
       "expected_pts": 17.9,
       "status": "ok",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 34.7,
       "end_pct_expected": 34.7
      },
@@ -3467,6 +3473,8 @@
       "planned_pts": 19.0,
       "expected_pts": 18.4,
       "status": "ok",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 53.2,
       "end_pct_expected": 53.2
      },
@@ -3481,6 +3489,8 @@
       "planned_pts": 12.2,
       "expected_pts": 8.6,
       "status": "ok",
+      "planned_reset": false,
+      "reset_gain_pts": 20.9,
       "end_pct_budget": 65.5,
       "end_pct_expected": 64.8
      },
@@ -3495,6 +3505,8 @@
       "planned_pts": 12.2,
       "expected_pts": 11.2,
       "status": "",
+      "planned_reset": false,
+      "reset_gain_pts": 20.9,
       "end_pct_budget": 77.6,
       "end_pct_expected": 76.0
      },
@@ -3509,6 +3521,8 @@
       "planned_pts": 12.2,
       "expected_pts": 11.2,
       "status": "",
+      "planned_reset": false,
+      "reset_gain_pts": 20.9,
       "end_pct_budget": 89.7,
       "end_pct_expected": 87.2
      },
@@ -3523,6 +3537,8 @@
       "planned_pts": 7.4,
       "expected_pts": 6.8,
       "status": "",
+      "planned_reset": false,
+      "reset_gain_pts": 11.6,
       "end_pct_budget": 97.0,
       "end_pct_expected": 94.0
      }
@@ -6887,6 +6903,8 @@
       "planned_pts": 4.6,
       "expected_pts": 4.5,
       "status": "ok",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 4.5,
       "end_pct_expected": 4.5
      },
@@ -6901,6 +6919,8 @@
       "planned_pts": 12.1,
       "expected_pts": 10.4,
       "status": "ok",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 14.8,
       "end_pct_expected": 14.8
      },
@@ -6915,6 +6935,8 @@
       "planned_pts": 19.4,
       "expected_pts": 15.7,
       "status": "ok",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 30.6,
       "end_pct_expected": 30.6
      },
@@ -6929,6 +6951,8 @@
       "planned_pts": 19.0,
       "expected_pts": 16.2,
       "status": "ok",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 46.8,
       "end_pct_expected": 46.8
      },
@@ -6943,6 +6967,8 @@
       "planned_pts": 13.9,
       "expected_pts": 7.6,
       "status": "ok",
+      "planned_reset": false,
+      "reset_gain_pts": 14.2,
       "end_pct_budget": 60.3,
       "end_pct_expected": 57.1
      },
@@ -6957,6 +6983,8 @@
       "planned_pts": 13.9,
       "expected_pts": 9.8,
       "status": "",
+      "planned_reset": false,
+      "reset_gain_pts": 14.2,
       "end_pct_budget": 74.4,
       "end_pct_expected": 66.9
      },
@@ -6971,6 +6999,8 @@
       "planned_pts": 13.9,
       "expected_pts": 9.8,
       "status": "",
+      "planned_reset": false,
+      "reset_gain_pts": 14.2,
       "end_pct_budget": 88.5,
       "end_pct_expected": 76.8
      },
@@ -6985,6 +7015,8 @@
       "planned_pts": 8.4,
       "expected_pts": 6.0,
       "status": "",
+      "planned_reset": false,
+      "reset_gain_pts": 11.6,
       "end_pct_budget": 97.0,
       "end_pct_expected": 82.7
      }
@@ -7037,7 +7069,9 @@
      "action": "hold",
      "summary": "à garder",
      "advice": "Rien ne presse : garde-le pour une semaine où tu atteins la limite. Il expire dim. 29 nov. à 21 h.",
-     "use_by": null
+     "use_by": null,
+     "planned_at": null,
+     "plan": null
     }
    ],
    "headline": "1 reset en réserve, le premier expire dim. 29 nov. à 21 h"

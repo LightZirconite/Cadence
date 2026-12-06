@@ -4105,6 +4105,8 @@
       "planned_pts": 4.6,
       "expected_pts": 3.2,
       "status": "ok",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 3.2,
       "end_pct_expected": 3.2
      },
@@ -4119,6 +4121,8 @@
       "planned_pts": 12.1,
       "expected_pts": 7.7,
       "status": "ok",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 10.9,
       "end_pct_expected": 10.9
      },
@@ -4133,6 +4137,8 @@
       "planned_pts": 19.4,
       "expected_pts": 12.8,
       "status": "ok",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 23.7,
       "end_pct_expected": 23.7
      },
@@ -4147,6 +4153,8 @@
       "planned_pts": 19.0,
       "expected_pts": 12.7,
       "status": "ok",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 36.5,
       "end_pct_expected": 36.5
      },
@@ -4161,6 +4169,8 @@
       "planned_pts": 11.6,
       "expected_pts": 6.9,
       "status": "ok",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 43.3,
       "end_pct_expected": 43.3
      },
@@ -4175,6 +4185,8 @@
       "planned_pts": 11.6,
       "expected_pts": 11.3,
       "status": "ok",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 54.6,
       "end_pct_expected": 54.6
      },
@@ -4189,6 +4201,8 @@
       "planned_pts": 11.6,
       "expected_pts": 15.0,
       "status": "over",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 69.6,
       "end_pct_expected": 69.6
      },
@@ -4203,6 +4217,8 @@
       "planned_pts": 27.4,
       "expected_pts": 5.2,
       "status": "ok",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 97.0,
       "end_pct_expected": 76.0
      }
@@ -8247,6 +8263,8 @@
       "planned_pts": 4.6,
       "expected_pts": 3.1,
       "status": "ok",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 3.1,
       "end_pct_expected": 3.1
      },
@@ -8261,6 +8279,8 @@
       "planned_pts": 12.1,
       "expected_pts": 7.3,
       "status": "ok",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 10.4,
       "end_pct_expected": 10.4
      },
@@ -8275,6 +8295,8 @@
       "planned_pts": 19.4,
       "expected_pts": 12.2,
       "status": "ok",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 22.6,
       "end_pct_expected": 22.6
      },
@@ -8289,6 +8311,8 @@
       "planned_pts": 19.0,
       "expected_pts": 12.1,
       "status": "ok",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 34.7,
       "end_pct_expected": 34.7
      },
@@ -8303,6 +8327,8 @@
       "planned_pts": 11.6,
       "expected_pts": 6.5,
       "status": "ok",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 41.2,
       "end_pct_expected": 41.2
      },
@@ -8317,6 +8343,8 @@
       "planned_pts": 11.6,
       "expected_pts": 10.7,
       "status": "ok",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 51.9,
       "end_pct_expected": 51.9
      },
@@ -8331,6 +8359,8 @@
       "planned_pts": 11.6,
       "expected_pts": 14.3,
       "status": "ok",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 66.1,
       "end_pct_expected": 66.1
      },
@@ -8345,6 +8375,8 @@
       "planned_pts": 30.8,
       "expected_pts": 4.9,
       "status": "ok",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 97.0,
       "end_pct_expected": 72.2
      }
@@ -8397,7 +8429,9 @@
      "action": "now",
      "summary": "à utiliser maintenant, il expire dans 5 h 48",
      "advice": "Il expire dans 5 h 48 : utilise-le maintenant, il remet le compteur Fable à zéro et rend 34 points à la semaine. Sinon il est perdu.",
-     "use_by": 1795104000
+     "use_by": 1795104000,
+     "planned_at": null,
+     "plan": null
     }
    ],
    "headline": "Reset Fable à utiliser maintenant, il expire dans 5 h 48"

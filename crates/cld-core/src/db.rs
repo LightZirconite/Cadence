@@ -95,7 +95,13 @@ CREATE TABLE IF NOT EXISTS reset_grant(
   used_at INTEGER, used_meter TEXT);
 "#;
 
-pub const SCHEMA_VERSION: i64 = 4;
+/// Version 5: `reset_grant.planned_day`, the local day ("YYYY-MM-DD", like `calendar.day`) on
+/// which the user plans to use the reset; NULL when no day is planned.
+const SCHEMA_V5: &str = r#"
+ALTER TABLE reset_grant ADD COLUMN planned_day TEXT;
+"#;
+
+pub const SCHEMA_VERSION: i64 = 5;
 
 pub fn open(path: &Path) -> Result<Connection> {
     if let Some(d) = path.parent() {
@@ -130,6 +136,9 @@ fn setup(conn: &Connection) -> Result<()> {
     }
     if v < 4 {
         conn.execute_batch(&format!("BEGIN; {SCHEMA_V4} PRAGMA user_version = 4; COMMIT;"))?;
+    }
+    if v < 5 {
+        conn.execute_batch(&format!("BEGIN; {SCHEMA_V5} PRAGMA user_version = 5; COMMIT;"))?;
     }
     Ok(())
 }

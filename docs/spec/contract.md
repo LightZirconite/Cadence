@@ -309,6 +309,7 @@ Every `cld api <method>` prints one JSON document on stdout and exits 0; errors 
 | `day-list` | | `{rows: [{date, mode}]}`: the days of the current and the next window of the weekly meter that are `intense` or `away`, ascending |
 | `reset-list` | | `{rows: [{id, kind, label, expires_at, created_at, used_at, state}]}`: the limit resets the user declared ("Reset for free" in Claude's usage settings; no surface of Claude exposes them). `kind` = `weekly` \| `scoped:<family>`, `state` = `available` \| `used` \| `expired`; the usable ones first, then those used or expired in the last 30 days |
 | `reset-add` | `--kind weekly\|<family> [--expires TS\|YYYY-MM-DD\|"YYYY-MM-DD HH:MM"] [--count N]` | declares N resets of one kind; a date alone means the end of that local day. Answers like `reset-list` |
+| `reset-plan ID` | `--date YYYY-MM-DD` \| `--clear` (`--date none` clears too) | plans the reset on the local day that starts on that date at `day_start_hour` (stored as `reset_grant.planned_day`, given to the engine as `ResetGrant.planned_at`), like a day mode: the plan of the week, the budgets and the advice then count it. A day already over is refused. Answer like `reset-list` (`planned_day` on each usable row) |
 | `reset-remove ID` / `reset-use ID [--undo]` | | removes a declared reset / marks it used now (or usable again). The daemon marks one used by itself when the meter shows it (section 5). Answer like `reset-list` |
 
 `pts` in these methods = local cost times the latest fitted rate of the primary meter (so it is an
@@ -346,7 +347,8 @@ in `alerts` for 24 h. Rules, each with its own switch and at most once per windo
 - burn alert: more than `notify.burst_pts` (default 4) points of the primary meter in 10 minutes,
   naming the top live session; cooldown 30 minutes;
 - reset in 24 h, 6 h and 2 h while `waste_pts_p50 >= 5` ("{x} points à utiliser avant …"); with
-  the same switch, a held limit reset whose `action` is `now`, or `soon` with less than 24 h left;
+  the same switch, a held limit reset whose `action` is `now`, or `soon` with less than 24 h left,
+  or `planned` on the day that has come;
 - a reset happened: the weekly slot (the engine's `last_reset_ts` is less than an hour old and a
   reading followed), or a limit reset used by hand (the last entry of `engine.meters[].resets`,
   less than 6 hours old). Both come from the engine's timeline, never from two raw samples: a

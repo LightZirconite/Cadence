@@ -468,6 +468,9 @@ struct Live {
     weights: Vec<f64>,
     /// Cumulative pace profile A0(j).
     a0: Vec<f64>,
+    /// What the user can consume in a week when pushing (at least 100): the capacity behind
+    /// the gain of a planned limit reset.
+    c_week: f64,
     x_h: f64,
     observed: bool,
     acc: Accuracy,
@@ -706,6 +709,17 @@ fn live(p: &Prepared, mi: usize, input: &EngineInput, hy: &Hyper, parent: Option
     // start of today for the plan: the day rollover, or the last reset when it is later
     let today_t0 = day_start.max(last_reset).min(now);
     let u_day_start = (est - spent_in_window_today).max(0.0);
+    // A weekly limit reset the user plans to use on a day of this window (the earliest one):
+    // valid while that day is not over and the reset has not expired by then.
+    let planned_reset: Option<i64> = input
+        .grants
+        .iter()
+        .filter(|g| m.weekly && !g.kind.trim().to_ascii_lowercase().starts_with("scoped:"))
+        .filter_map(|g| g.planned_at.map(|t| (t, g.expires_at.filter(|x| *x > 0))))
+        .filter(|(t, x)| *t < end && p.tz.next_rollover(*t, cfg.day_start_hour) > now && x.is_none_or(|x| x > (*t).max(now)))
+        .map(|(t, _)| t)
+        .min();
+    let reset_h = planned_reset.map(|t| (t - start) as f64 / 3600.0);
     let pin = PaceIn {
         cands: &pcands,
         weights: &weights,
@@ -725,8 +739,19 @@ fn live(p: &Prepared, mi: usize, input: &EngineInput, hy: &Hyper, parent: Option
         hw: &hw,
         day_start_h: (today_t0 - start) as f64 / 3600.0,
         u_day_start,
+        reset_h,
+        base_h: (last_reset - start).max(0) as f64 / 3600.0,
     };
     let po = pace::pace(&pin);
+    let budget = pace::Budget { a0: &po.a0, target, reset_h };
+    // What the user can consume in a week when pushing (the capacity behind the worth of a
+    // limit reset): the record day of the history, scaled by the share of the weekly rhythm
+    // that its busiest day carries; never under the largest week observed. A week capped at
+    // 100 hides its demand, a day seldom does.
+    let max_week = m.wins.iter().skip(1).filter(|w| w.complete).map(|w| w.demand).fold(100.0, f64::max);
+    let max_day = m.wins.iter().flat_map(|w| w.daily.iter().copied()).fold(0.0, f64::max);
+    let max_share = (0..m.n_h.div_ceil(24)).map(|d| pace::at(&po.a0n, 24.0 * (d + 1) as f64) - pace::at(&po.a0n, 24.0 * d as f64)).fold(0.0, f64::max);
+    let c_week = clampf(if max_share > 1e-6 { max_day / max_share } else { 0.0 }, max_week, 300.0);
 
     // ---- series
     let mut actual: Vec<[f64; 2]> = Vec::new();
@@ -754,7 +779,7 @@ fn live(p: &Prepared, mi: usize, input: &EngineInput, hy: &Hyper, parent: Option
         actual = ds;
     }
     let hts = |j: usize| (start + j as i64 * HOUR).min(end) as f64;
-    let ideal: Vec<[f64; 2]> = po.a0.iter().enumerate().map(|(j, a)| [hts(j), r2(target * a)]).collect();
+    let ideal: Vec<[f64; 2]> = po.ideal.iter().enumerate().map(|(j, v)| [hts(j), r2(*v)]).collect();
     let mut typical: Vec<[f64; 2]> = Vec::new();
     if !pcands.is_empty() {
         let mut prev = 0.0f64;
@@ -788,7 +813,8 @@ fn live(p: &Prepared, mi: usize, input: &EngineInput, hy: &Hyper, parent: Option
     pace_out.days_remaining = r3(days_rem);
     // per normal day: with day modes the days left are counted in weighted hours (6.10)
     let days_w = if hw.neutral() { days_rem } else { hw.between(x_h, w_h) / 24.0 };
-    pace_out.max_pts_per_day = r2((target - est).max(0.0) / days_w.max(1.0 / 24.0));
+    // with a reset planned ahead: what is left before it, plus the fresh allowance after it
+    pace_out.max_pts_per_day = r2(budget.spend(x_h, m.n_h as f64, est) / days_w.max(1.0 / 24.0));
     pace_out.runway_days_usual = forecast.hit_ts_p50.map(|t| r3(((t - now).max(0) as f64) / 86_400.0));
     // Pace of the last 24 hours, counted inside the current window only: nothing during the
     // first day after a reset (a burst right after it, or the previous week's fill-up, would
@@ -822,6 +848,9 @@ fn live(p: &Prepared, mi: usize, input: &EngineInput, hy: &Hyper, parent: Option
             cal: &input.calendar,
             t0: today_t0,
             u0: u_day_start,
+            budget: &budget,
+            planned_reset,
+            c_week,
         })
     } else {
         Vec::new()
@@ -865,7 +894,7 @@ fn live(p: &Prepared, mi: usize, input: &EngineInput, hy: &Hyper, parent: Option
             })
             .collect(),
     };
-    Live { out, u: est, mc: mcr, cand_idx, weights, a0: po.a0, x_h, observed, acc }
+    Live { out, u: est, mc: mcr, cand_idx, weights, a0: po.a0, c_week, x_h, observed, acc }
 }
 
 struct DayIn<'a> {
@@ -886,6 +915,11 @@ struct DayIn<'a> {
     /// Start of today for the plan (day rollover or later reset) and the meter value then.
     t0: i64,
     u0: f64,
+    /// What can be spent between two instants (with the planned weekly reset, if any).
+    budget: &'a pace::Budget<'a>,
+    /// Start of the day on which the user plans to use a weekly limit reset.
+    planned_reset: Option<i64>,
+    c_week: f64,
 }
 
 /// Median meter value at `t` from the fan (U before now).
@@ -904,15 +938,11 @@ fn fan_p50(fan: &[[f64; 4]], t: i64, u: f64) -> f64 {
 /// One entry per local day of the window (days roll over at `day_start_hour`).
 fn day_plan(d: DayIn) -> Vec<DayPlan> {
     let hours = |t: i64| (t - d.start) as f64 / 3600.0;
-    let a0x = pace::at(d.a0, hours(d.now));
-    let left = (d.target - d.u).max(0.0);
-    // the same plan as it stood at the start of today
-    let a0d = pace::at(d.a0, hours(d.t0));
-    let left0 = (d.target - d.u0).max(0.0);
+    // the plan from now, and the same plan as it stood at the start of today
+    let (xh, t0h) = (hours(d.now), hours(d.t0));
     let base = (d.cumd)(d.start);
     let mut out = Vec::new();
     let mut s0 = d.start;
-    let mut end_budget = d.u + d.pace.today_budget_pts;
     let mut guard = 0;
     while s0 < d.end && guard < 64 {
         guard += 1;
@@ -925,40 +955,26 @@ fn day_plan(d: DayIn) -> Vec<DayPlan> {
         } else {
             "future"
         };
-        let (a, b) = (pace::at(d.a0, hours(s0)), pace::at(d.a0, hours(s1)));
         // past days keep the initial plan of the neutral rhythm: marking a day from today on
         // must not move them
         let (an, bn) = (pace::at(d.a0n, hours(s0)), pace::at(d.a0n, hours(s1)));
         let actual = if when == "future" { 0.0 } else { ((d.cumd)(s1.min(d.now)) - (d.cumd)(s0)).max(0.0) };
+        let (h0, h1) = (hours(s0), hours(s1));
         let budget = match when {
             "past" => d.target * (bn - an),
             "today" => d.pace.today_spent_pts + d.pace.today_budget_pts,
-            _ => {
-                if 1.0 - a0x > 1e-9 {
-                    left * (b - a) / (1.0 - a0x)
-                } else {
-                    0.0
-                }
-            }
+            _ => (d.budget.spend(xh, h1, d.u) - d.budget.spend(xh, h0, d.u)).max(0.0),
         };
         let planned = match when {
             "past" => budget,
             "today" => d.pace.today_planned_pts,
-            _ => {
-                if 1.0 - a0d > 1e-6 {
-                    left0 * (b - a) / (1.0 - a0d)
-                } else {
-                    0.0
-                }
-            }
+            _ => (d.budget.spend(t0h, h1, d.u0) - d.budget.spend(t0h, h0, d.u0)).max(0.0),
         };
+        // the meter at the end of the day when the budgets are followed: it restarts from zero
+        // at a planned reset
         let end_pct_budget = match when {
             "past" => d.target * bn,
-            "today" => end_budget,
-            _ => {
-                end_budget += budget;
-                end_budget
-            }
+            _ => d.budget.meter(xh, h1, d.u),
         };
         let (e_exp, end_exp) = match when {
             "past" => (0.0, ((d.cumd)(s1) - base).max(0.0)),
@@ -1003,6 +1019,8 @@ fn day_plan(d: DayIn) -> Vec<DayPlan> {
             end_pct_budget: r2(end_pct_budget),
             end_pct_expected: r2(end_exp),
             status: status.into(),
+            planned_reset: d.planned_reset.is_some_and(|t| t >= s0 && t < s1) && when != "past",
+            reset_gain_pts: if when == "past" { 0.0 } else { r2(grants::weekly_gain_day(d.a0, xh, d.u, d.c_week, h0, h1).gain) },
         });
         s0 = s1;
     }
@@ -1232,6 +1250,11 @@ pub(crate) fn run(input: &EngineInput) -> EngineOutput {
             forecast: &l.out.forecast,
             pace: &l.out.pace,
             fan: &l.out.series.fan,
+            start: l.out.window_start,
+            x_h: l.x_h,
+            a0: &l.a0,
+            c_week: l.c_week,
+            days: &l.out.days,
         })
         .collect();
     out.resets = grants::advise(&held, &input.grants, &p.tz, now);

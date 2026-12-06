@@ -194,6 +194,16 @@ pub enum ApiCmd {
     ResetRemove {
         id: i64,
     },
+    /// Plan a reset on a day (the plan of the week then counts it), or clear the plan
+    ResetPlan {
+        id: i64,
+        /// Local date of the day, YYYY-MM-DD.
+        #[arg(long)]
+        date: Option<String>,
+        /// Forget the planned day.
+        #[arg(long)]
+        clear: bool,
+    },
     /// Mark a reset as used (Cadence does it by itself when it sees the meter fall)
     ResetUse {
         id: i64,
@@ -304,6 +314,17 @@ pub fn run_api(paths: &Paths, m: ApiCmd) -> Result<()> {
         }
         ApiCmd::ResetRemove { id } => {
             let r = api::reset_remove(&Core::open(paths)?, id, now)?;
+            daemon::poke(paths);
+            print_json(&r)
+        }
+        ApiCmd::ResetPlan { id, date, clear } => {
+            // `--date none` clears too: the app passes every argument as `--key value`
+            let day = match (date.as_deref().map(str::trim), clear) {
+                (_, true) | (Some("none"), _) => None,
+                (Some(d), false) if !d.is_empty() => Some(d.to_string()),
+                _ => anyhow::bail!("donne --date AAAA-MM-JJ, ou --clear pour ne plus le prévoir"),
+            };
+            let r = api::reset_plan(&Core::open(paths)?, id, day.as_deref(), now)?;
             daemon::poke(paths);
             print_json(&r)
         }

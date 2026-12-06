@@ -190,7 +190,7 @@ Page {
     Card {
         title: "Resets en réserve"
         subtitle: "Les resets que Claude t'offre : Cadence te dit quand les utiliser"
-        info: "Claude offre parfois un reset à déclencher toi-même (dans Claude : Réglages > Utilisation, « Reset for free »). Un reset hebdomadaire remet tout le compteur à zéro ; un reset Fable rend seulement ce que tu as dépensé sur Fable. Claude ne dit pas à Cadence combien tu en as : déclare-les ici avec leur date d'expiration. Quand le compteur montre qu'un reset a été utilisé, Cadence le retire tout seul."
+        info: "Claude offre parfois un reset à déclencher toi-même (dans Claude : Réglages > Utilisation, « Reset for free »). Un reset hebdomadaire remet tout le compteur à zéro ; un reset Fable rend seulement ce que tu as dépensé sur Fable. Claude ne dit pas à Cadence combien tu en as : déclare-les ici avec leur date d'expiration. Tu peux ensuite choisir le jour où tu comptes l'utiliser dans le plan de la semaine (écran Aujourd'hui) : Cadence calcule ce qu'il rapporte ce jour-là et adapte les budgets. Quand le compteur montre qu'un reset a été utilisé, Cadence le retire tout seul."
         Skeleton { visible: held.loading && !held.data; implicitHeight: 60 }
         EmptyState {
             visible: !!held.data && (held.data.rows || []).length === 0
@@ -229,8 +229,16 @@ Page {
                         }
                     }
                     Chip {
-                        text: ({ available: "Disponible", used: "Utilisé", expired: "Expiré" })[hr.modelData.state] || hr.modelData.state
+                        readonly property string day: hr.modelData.planned_day || ""
+                        text: hr.usable && day.length ? "Prévu " + Fmt.day(new Date(day + "T12:00:00").getTime() / 1000)
+                            : ({ available: "Disponible", used: "Utilisé", expired: "Expiré" })[hr.modelData.state] || hr.modelData.state
                         tone: hr.usable ? "opportunity" : ""
+                        tip: hr.usable && day.length ? "Jour choisi dans le plan de la semaine (écran Aujourd'hui)." : ""
+                    }
+                    Button {
+                        visible: hr.usable && !!hr.modelData.planned_day
+                        icon: "x"; kind: "ghost"; compact: true; tip: "Ne plus le prévoir ce jour-là"
+                        onClicked: pg.heldOp = Backend.call("reset-plan", { _: [hr.modelData.id], date: "none" })
                     }
                     Button {
                         visible: hr.usable

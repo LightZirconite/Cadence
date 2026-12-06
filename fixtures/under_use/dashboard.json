@@ -3579,6 +3579,8 @@
       "planned_pts": 4.6,
       "expected_pts": 1.5,
       "status": "under",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 1.5,
       "end_pct_expected": 1.5
      },
@@ -3593,6 +3595,8 @@
       "planned_pts": 12.1,
       "expected_pts": 5.1,
       "status": "under",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 6.6,
       "end_pct_expected": 6.6
      },
@@ -3607,6 +3611,8 @@
       "planned_pts": 19.4,
       "expected_pts": 8.6,
       "status": "under",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 15.2,
       "end_pct_expected": 15.2
      },
@@ -3621,6 +3627,8 @@
       "planned_pts": 19.0,
       "expected_pts": 7.6,
       "status": "under",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 22.8,
       "end_pct_expected": 22.8
      },
@@ -3635,6 +3643,8 @@
       "planned_pts": 20.6,
       "expected_pts": 0.3,
       "status": "ok",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 28.4,
       "end_pct_expected": 27.9
      },
@@ -3649,6 +3659,8 @@
       "planned_pts": 20.6,
       "expected_pts": 10.8,
       "status": "",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 54.7,
       "end_pct_expected": 38.7
      },
@@ -3663,6 +3675,8 @@
       "planned_pts": 20.6,
       "expected_pts": 10.8,
       "status": "",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 81.1,
       "end_pct_expected": 49.5
      },
@@ -3677,6 +3691,8 @@
       "planned_pts": 12.4,
       "expected_pts": 6.5,
       "status": "",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 97.0,
       "end_pct_expected": 56.0
      }
@@ -6034,6 +6050,8 @@
       "planned_pts": 4.6,
       "expected_pts": 1.0,
       "status": "under",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 1.0,
       "end_pct_expected": 1.0
      },
@@ -6048,6 +6066,8 @@
       "planned_pts": 12.1,
       "expected_pts": 3.6,
       "status": "under",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 4.6,
       "end_pct_expected": 4.6
      },
@@ -6062,6 +6082,8 @@
       "planned_pts": 19.4,
       "expected_pts": 6.0,
       "status": "under",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 10.7,
       "end_pct_expected": 10.7
      },
@@ -6076,6 +6098,8 @@
       "planned_pts": 19.0,
       "expected_pts": 5.3,
       "status": "under",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 16.0,
       "end_pct_expected": 16.0
      },
@@ -6090,6 +6114,8 @@
       "planned_pts": 22.5,
       "expected_pts": 0.2,
       "status": "ok",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 20.2,
       "end_pct_expected": 19.5
      },
@@ -6104,6 +6130,8 @@
       "planned_pts": 22.5,
       "expected_pts": 7.6,
       "status": "",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 49.7,
       "end_pct_expected": 27.1
      },
@@ -6118,6 +6146,8 @@
       "planned_pts": 22.5,
       "expected_pts": 7.6,
       "status": "",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 79.2,
       "end_pct_expected": 34.6
      },
@@ -6132,6 +6162,8 @@
       "planned_pts": 13.6,
       "expected_pts": 4.6,
       "status": "",
+      "planned_reset": false,
+      "reset_gain_pts": 0.0,
       "end_pct_budget": 97.0,
       "end_pct_expected": 39.2
      }

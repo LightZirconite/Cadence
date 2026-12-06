@@ -154,7 +154,14 @@ cld api reset-use ID          # si Cadence ne l'a pas vu ; reset-remove ID pour 
 ```
 
 Cadence dit alors quoi en faire : l'utiliser maintenant (compteur à 100 %, ou reset qui expire
-dans les heures qui viennent), avant son expiration, ou le garder. Quand le compteur montre qu'un
+dans les heures qui viennent), avant son expiration, ou le garder.
+
+Tu peux aussi choisir le jour où tu comptes l'utiliser, comme pour « à fond » et « absent » :
+bouton ↻ sur le jour, dans le plan de la semaine (ou `cld api reset-plan ID --date 2026-12-12`,
+`--clear` pour l'annuler). Le plan s'adapte : avant ce jour tu peux tout dépenser jusqu'à 100 %,
+puis le compteur repart de zéro. Cadence chiffre ce que le reset rapporte ce jour-là (« jusqu'à
++60 pts »), ce qui est perdu s'il est placé trop tôt (compteur encore bas) ou trop tard (plus le
+temps de consommer ce qu'il rend), et propose un meilleur jour quand il y en a un. Quand le compteur montre qu'un
 reset a été utilisé, il est retiré tout seul de la réserve et le budget des jours restants repart
 de la nouvelle valeur.
 

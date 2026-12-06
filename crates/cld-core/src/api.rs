@@ -538,6 +538,7 @@ pub fn reset_list(core: &Core, now: i64) -> Result<GrantList> {
                 expires_at: g.grant.expires_at,
                 created_at: g.created_at,
                 used_at: g.used_at,
+                planned_day: g.planned_day.filter(|_| state == "available"),
                 state: state.into(),
             })
         })
@@ -600,6 +601,27 @@ pub fn reset_remove(core: &Core, id: i64, now: i64) -> Result<GrantList> {
     let n = core.conn.execute("DELETE FROM reset_grant WHERE id = ?1", [id])?;
     if n == 0 {
         bail!("reset {id} introuvable");
+    }
+    reset_list(core, now)
+}
+
+/// Plan a reset on a local day ("YYYY-MM-DD", like `day-set`), or clear its plan (`None`). The
+/// plan of the week then counts it: everything up to 100 before that day, a fresh allowance
+/// after it.
+pub fn reset_plan(core: &Core, id: i64, date: Option<&str>, now: i64) -> Result<GrantList> {
+    let day = match date.map(str::trim).filter(|d| !d.is_empty()) {
+        Some(d) => {
+            let d: jiff::civil::Date = d.parse().map_err(|_| anyhow::anyhow!("--date doit être AAAA-MM-JJ"))?;
+            if pipeline::day_bounds(core, d).1 <= now {
+                bail!("ce jour est déjà passé");
+            }
+            Some(d.to_string())
+        }
+        None => None,
+    };
+    let n = core.conn.execute("UPDATE reset_grant SET planned_day = ?2 WHERE id = ?1 AND used_at IS NULL", params![id, day])?;
+    if n == 0 {
+        bail!("reset {id} introuvable ou déjà utilisé");
     }
     reset_list(core, now)
 }

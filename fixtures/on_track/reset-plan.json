@@ -1,0 +1,14 @@
+{
+ "rows": [
+  {
+   "id": 1,
+   "kind": "weekly",
+   "label": "Reset hebdomadaire",
+   "expires_at": 1795982400,
+   "created_at": 1794254400,
+   "used_at": null,
+   "planned_day": null,
+   "state": "available"
+  }
+ ]
+}

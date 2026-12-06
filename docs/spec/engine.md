@@ -431,6 +431,45 @@ way; an away day gets next to nothing. Cumulative share `A0(j)` over the whole w
   start: `over` when `today_spent_pts > 1.15 * planned_pts + 1`, else `ok` (never `under` before
   the day is over). Empty for future days.
 
+### 7.3 A limit reset planned on a day (`pace.rs`, `grants.rs`)
+
+The user may plan a held limit reset on a day of the window (`ResetGrant.planned_at`, the start
+of that local day), like a day mode. The earliest weekly reset planned on a day that is not over,
+and not expired by then, reshapes the plan of every weekly meter. With `r` its hour (now, when
+the planned day is today) and `share(a, b, e)` the share of the rhythm `A0` of `[a, e)` that falls
+in `[a, b)`:
+
+- what can be spent between `from` (meter at `u`) and `to`:
+  `(100 - u) * share(from, min(to, r), r)` before the reset (everything up to 100: the reset
+  gives it back, and what is not spent by then is lost), plus `T * share(r, to, end)` after it;
+  without a planned reset, `(T - u) * share(from, to, end)` as in 7.1. `today_budget_pts`,
+  `today_planned_pts`, `max_pts_per_day`, `throttle` and the days' `budget_pts` / `planned_pts`
+  all come from this one function, so today's remaining budget and the future budgets add up to
+  `(100 - U) + T`;
+- `end_pct_budget` follows the meter: 100 on the eve, from zero again on the planned day
+  (`DayPlan.planned_reset`), `T` at the end;
+- the ideal pace (`ideal_now_pct`, `series.ideal`) climbs to 100 at `r`, then from zero to `T`.
+  It also restarts from zero at the last limit reset used inside the window (`last_reset_ts`):
+  after a reset the meter is compared with the pace of what is left, not of the whole week.
+
+What the reset is worth on a day is counted in capacity, not in habit: at the usual rhythm a week
+fits in one allowance with or without a reset. `C` = what the user can consume in a week when
+pushing = the record day of the history divided by the largest share of the weekly rhythm a day
+carries, at least the largest week observed, at most 300. Used at hour `r`, the meter can be at
+`then = min(100, U + C * (A0(r) - A0(x)))` and `after = min(100, C * (1 - A0(r)))` points of the
+fresh allowance can still be consumed: the reset adds `gain = clamp(then + after - 100, 0, 100)`.
+Too early it throws away what was not consumed yet, too late it gives back points there is no
+time to use. `DayPlan.reset_gain_pts` gives it for the start of each day left (today: the better
+of now and tonight, the reset waiting for the meter to reach 100). For the planned grant,
+`GrantOutput.plan` carries `gain_pts`, `meter_then_pct`, `usable_after_pts`, `lost_pts`
+(`100 - gain`) and, when another day of the window brings at least 10 points more, `best_at` /
+`best_gain_pts` with the verdict `poor` (`good` otherwise, `expired` when the reset expires
+before the planned day, which then does not reshape the plan). Its `action` is `planned`, its
+`summary` reads "prévu samedi : jusqu'à +60 pts[, dimanche serait mieux]", and the headline
+advice carries that line first. A scoped reset planned on a day gets the prognosis only: what it
+gives back that day (`share x` the scoped meter's projection) capped by `after`; the budgets do
+not move.
+
 ## 8. Modes: what the user can afford (`modes.rs`)
 
 Evidence period: the last 6 complete grid windows plus the current one. For mode `m` and meter `M`:

@@ -528,6 +528,15 @@ class Gen:
             "resets": [],
         }
 
+    def reset_gain(self, prof, used: float, at: int) -> float:
+        """Points a weekly limit reset used at `at` adds to what can be consumed before the slot:
+        `then + after - 100`, with a weekly capacity of 160 points spread by the rhythm."""
+        total = sum(prof) or 1.0
+        before = self.share(prof, self.now, at) / total
+        after = self.share(prof, at, WINDOW_END) / total
+        then = min(100.0, used + 160.0 * before)
+        return max(0.0, min(100.0, then + min(100.0, 160.0 * after) - 100.0))
+
     def day_plan(self, pts, ratio, used_est, p50, today_budget, target_pct, left0, planned_today) -> list[dict]:
         """One entry per local day (rollover at 4 h) from the window start to the reset."""
         prof = self.prof
@@ -582,7 +591,11 @@ class Gen:
                         "mode": self.day_modes.get(self.day_key(a), "normal"),
                         "actual_pts": r1(actual), "budget_pts": r1(budget), "planned_pts": r1(planned),
                         "expected_pts": r1(expected), "status": status,
-                        "_e": expected, "_b": budget, "_a": actual})
+                        "_e": expected, "_b": budget, "_a": actual,
+                        # what a weekly limit reset used at the start of that day would add, with
+                        # the engine's capacity formula (grants.rs) and a capacity of 160 a week
+                        "planned_reset": False,
+                        "reset_gain_pts": 0.0 if when == "past" else r1(self.reset_gain(prof, used_est, max(a, self.now)))})
         # end-of-day meters
         used_b = used_e = 0.0
         for d in out:
@@ -873,7 +886,8 @@ class Gen:
             label = "Reset hebdomadaire" if kind == "weekly" else "Reset " + FAMILY_LABEL[kind.split(":")[1]]
             rows.append({"id": i, "kind": kind, "label": label,
                          "expires_at": None if hours is None else WINDOW_END + hours * H,
-                         "created_at": WINDOW_START - 3 * 86400, "used_at": None, "state": "available"})
+                         "created_at": WINDOW_START - 3 * 86400, "used_at": None, "planned_day": None,
+                         "state": "available"})
         return rows
 
     def resets(self, meters: list[dict]) -> dict:
@@ -901,7 +915,7 @@ class Gen:
                 use_by = x
             grants.append({"id": g["id"], "kind": g["kind"], "label": g["label"], "expires_at": x,
                            "gives_back": gives, "action": action, "summary": summary, "advice": advice,
-                           "use_by": use_by})
+                           "use_by": use_by, "planned_at": None, "plan": None})
         if not grants:
             headline = ""
         elif grants[0]["action"] != "hold":
@@ -1383,7 +1397,7 @@ class Gen:
         out["day-set"] = {"ok": True}
         # Limit resets held (`cld api reset-list`); in fixture mode the GUI simulates the writes.
         held = {"rows": self.grant_rows()}
-        for method in ("reset-list", "reset-add", "reset-remove", "reset-use"):
+        for method in ("reset-list", "reset-add", "reset-remove", "reset-use", "reset-plan"):
             out[method] = held
         out["dashboard"] = dash
         return out

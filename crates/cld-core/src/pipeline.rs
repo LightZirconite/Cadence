@@ -272,6 +272,8 @@ pub struct GrantRec {
     pub grant: ResetGrant,
     pub created_at: i64,
     pub used_at: Option<i64>,
+    /// Local day planned for it, "YYYY-MM-DD".
+    pub planned_day: Option<String>,
 }
 
 /// "weekly" | "scoped:<family>" from what the user typed ("hebdo", "fable", "scoped:fable"...).
@@ -294,20 +296,35 @@ pub fn grant_label(kind: &str) -> String {
 }
 
 /// Every declared limit reset: the usable ones first (soonest expiry first), then the others.
+/// `planned_at` of the engine is not set here (it needs the time zone): see [`grant_inputs`].
 pub fn grants(conn: &Connection, now: i64) -> Result<Vec<GrantRec>> {
-    let mut st = conn.prepare("SELECT id, kind, expires_at, created_at, used_at FROM reset_grant ORDER BY id")?;
+    let mut st = conn.prepare("SELECT id, kind, expires_at, created_at, used_at, planned_day FROM reset_grant ORDER BY id")?;
     let mut rows: Vec<GrantRec> = st
         .query_map([], |r| {
             Ok(GrantRec {
-                grant: ResetGrant { id: r.get(0)?, kind: r.get(1)?, expires_at: r.get(2)? },
+                grant: ResetGrant { id: r.get(0)?, kind: r.get(1)?, expires_at: r.get(2)?, planned_at: None },
                 created_at: r.get(3)?,
                 used_at: r.get(4)?,
+                planned_day: r.get(5)?,
             })
         })?
         .collect::<std::result::Result<_, _>>()?;
     let gone = |g: &GrantRec| g.used_at.is_some() || g.grant.expires_at.is_some_and(|x| x <= now);
     rows.sort_by_key(|g| (gone(g), g.grant.expires_at.unwrap_or(i64::MAX), g.grant.id));
     Ok(rows)
+}
+
+/// The limit resets still usable, as the engine wants them: the planned day becomes the start
+/// of that local day (it starts at `day_start_hour`, like the day modes).
+pub fn grant_inputs(core: &Core, now: i64) -> Result<Vec<ResetGrant>> {
+    Ok(grants(&core.conn, now)?
+        .into_iter()
+        .filter(|g| g.used_at.is_none())
+        .map(|g| {
+            let planned_at = g.planned_day.as_deref().and_then(|d| d.parse::<jiff::civil::Date>().ok()).map(|d| day_bounds(core, d).0);
+            ResetGrant { planned_at, ..g.grant }
+        })
+        .collect())
 }
 
 /// Limit resets the engine saw on the meters (`MeterOutput::resets`) and that were not recorded
@@ -357,12 +374,13 @@ pub fn record_limit_resets(conn: &Connection, out: &EngineOutput) -> Result<usiz
         }
         n += 1;
         if let Some(k) = kind {
-            // the grant that would have expired first, among those that were still valid then
+            // the one the user had planned, else the one that would have expired first, among
+            // those that were still valid then
             conn.execute(
                 "UPDATE reset_grant SET used_at = ?1, used_meter = ?2 WHERE id = (
                    SELECT id FROM reset_grant WHERE kind = ?3 AND used_at IS NULL AND created_at <= ?1 + 3600
                      AND (expires_at IS NULL OR expires_at > ?1)
-                   ORDER BY COALESCE(expires_at, 9223372036854775807), id LIMIT 1)",
+                   ORDER BY planned_day IS NULL, COALESCE(expires_at, 9223372036854775807), id LIMIT 1)",
                 params![ts, meter, k],
             )?;
         }
@@ -437,7 +455,7 @@ pub fn build_input(core: &Core, now: i64, agg: &AggCache) -> Result<EngineInput>
         plans: plans(&core.cfg),
         current_plan: current_plan(core),
         calendar: calendar_spans(core)?,
-        grants: grants(&core.conn, now)?.into_iter().filter(|g| g.used_at.is_none()).map(|g| g.grant).collect(),
+        grants: grant_inputs(core, now)?,
         config: engine_config(core),
     })
 }

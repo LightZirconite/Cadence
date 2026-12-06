@@ -36,6 +36,9 @@ const NULLABLE: &[&str] = &[
     "runway_days_recent",
     "expires_at",
     "use_by",
+    "planned_at",
+    "plan",
+    "best_at",
 ];
 
 fn walk(v: &Value, key: &str, path: &str) {
@@ -81,10 +84,14 @@ fn check(input: &EngineInput, out: &EngineOutput) {
             assert_eq!(m.days.last().unwrap().end, m.window_end);
             assert!(m.days.windows(2).all(|w| w[0].end == w[1].start));
             let today = m.days.iter().find(|d| d.when == "today");
+            let has_reset = m.days.iter().any(|d| d.planned_reset);
             if let Some(t) = today {
                 let rest = m.days.iter().filter(|d| d.when == "future").map(|d| d.budget_pts).sum::<f64>()
                     + (t.budget_pts - m.pace.today_spent_pts);
-                assert!((rest - (m.pace.target_pct - u).max(0.0)).abs() < 0.1, "{}: budgets {rest} vs left {}", m.key, m.pace.target_pct - u);
+                // with a weekly reset planned ahead: everything up to 100 before it, then a
+                // fresh allowance up to the target
+                let left = if has_reset { (100.0 - u).max(0.0) + m.pace.target_pct } else { (m.pace.target_pct - u).max(0.0) };
+                assert!((rest - left).abs() < 0.1, "{}: budgets {rest} vs left {left}", m.key);
             }
             assert!(m.days.iter().all(|d| (d.when == "future") == d.status.is_empty()));
             // the plan as it stood at the start of today: past days keep the initial plan, and
@@ -92,10 +99,13 @@ fn check(input: &EngineInput, out: &EngineOutput) {
             assert!(m.days.iter().all(|d| ["normal", "intense", "away"].contains(&d.mode.as_str())));
             assert!(m.days.iter().filter(|d| d.when == "past").all(|d| d.planned_pts == d.budget_pts));
             assert!(m.days.iter().all(|d| d.planned_pts >= 0.0 && d.budget_pts >= 0.0));
+            assert!(m.days.iter().all(|d| (0.0..=100.0).contains(&d.reset_gain_pts) && (d.when != "past" || d.reset_gain_pts == 0.0)));
+            assert!(m.days.iter().filter(|d| d.planned_reset).count() <= 1);
             if let Some(t) = today {
                 assert!((t.planned_pts - m.pace.today_planned_pts).abs() < 1e-9);
                 let planned: f64 = m.days.iter().filter(|d| d.when != "past").map(|d| d.planned_pts).sum();
-                let left0 = (m.pace.target_pct - (u - m.pace.today_spent_pts).max(0.0)).max(0.0);
+                let u0 = (u - m.pace.today_spent_pts).max(0.0);
+                let left0 = if has_reset { (100.0 - u0).max(0.0) + m.pace.target_pct } else { (m.pace.target_pct - u0).max(0.0) };
                 assert!((planned - left0).abs() < 0.1, "{}: planned {planned} vs left at the start of today {left0}", m.key);
                 assert!(t.status == "ok" || t.status == "over");
             }
@@ -128,7 +138,11 @@ fn check(input: &EngineInput, out: &EngineOutput) {
         assert!(s.ideal[0][1].abs() < EPS);
         assert!((s.ideal[n_h][1] - m.pace.target_pct).abs() < 0.011, "ideal must end at the target");
         assert!((s.ideal[n_h][0] - m.window_end as f64).abs() < 1.0);
-        assert!(nondecreasing(&s.ideal.iter().map(|r| r[1]).collect::<Vec<_>>()));
+        // the ideal pace never goes down, except where the meter itself restarts: at the last
+        // reset used inside the window and at a weekly reset planned ahead
+        let restarts = usize::from(m.last_reset_ts > m.window_start) + usize::from(m.days.iter().any(|d| d.planned_reset));
+        let falls = s.ideal.windows(2).filter(|w| w[1][1] < w[0][1] - EPS).count();
+        assert!(falls <= restarts, "{}: the ideal pace falls {falls} times for {restarts} restart(s)", m.key);
         // typical: empty or the whole window
         assert!(s.typical.is_empty() || s.typical.len() == n_h + 1);
         assert!(nondecreasing(&s.typical.iter().map(|r| r[1]).collect::<Vec<_>>()));
@@ -1647,6 +1661,7 @@ fn a_limit_reset_used_mid_week_is_followed() {
     assert!((r.ts - (ANCHOR - WEEK + 70 * h)).abs() <= 1800, "reset placed at {}", r.ts);
     assert!((m.demand_so_far - 80.0).abs() <= 2.5, "the week's demand keeps what was used before: {}", m.demand_so_far);
     assert!(m.pace.today_budget_pts > 5.0, "a fresh allowance leaves a budget: {}", m.pace.today_budget_pts);
+    assert!(m.pace.ideal_now_pct < 40.0, "the ideal pace restarts at the reset: {}", m.pace.ideal_now_pct);
 }
 
 /// A scoped reset (Fable) gives back only the share spent on those models: the all-models
@@ -1747,7 +1762,7 @@ fn the_scoped_meter_tells_a_scoped_reset_from_a_full_one() {
 // ------------------------------------------------------------------------------------------
 
 fn grant(id: i64, kind: &str, expires_at: Option<i64>) -> ResetGrant {
-    ResetGrant { id, kind: kind.into(), expires_at }
+    ResetGrant { id, kind: kind.into(), expires_at, planned_at: None }
 }
 
 /// The current window climbing to `pct` at `now` (mod readings every 15 minutes).
@@ -1934,4 +1949,104 @@ fn a_reading_after_weeks_of_silence_belongs_to_the_current_window() {
     assert!((f.used_pct - 71.0).abs() < 0.01, "{}", f.used_pct);
     assert!((f.demand_so_far - 71.0).abs() <= 1.0, "all of it was used this week: {}", f.demand_so_far);
     assert!(f.resets.is_empty(), "{:?}", f.resets);
+}
+
+// ------------------------------------------------------------------------------------------
+// a limit reset planned on a day of the week
+// ------------------------------------------------------------------------------------------
+
+/// The same week with a weekly reset planned at the start of its `k`-th day (0 = the first).
+fn planned_on(input: &EngineInput, k: usize, expires_at: Option<i64>) -> (EngineInput, i64) {
+    let day = run(input).meters[0].days[k].start;
+    let mut with = input.clone();
+    with.grants = vec![ResetGrant { id: 1, kind: "weekly".into(), expires_at, planned_at: Some(day) }];
+    (with, day)
+}
+
+/// Planning a weekly reset on a day reshapes the plan like a day mode does: everything up to
+/// 100 can be spent before it, a fresh allowance up to the target after it.
+#[test]
+fn a_planned_weekly_reset_reshapes_the_budgets() {
+    let input = week_at(41, 26.0, 20.0);
+    let plain = run(&input);
+    let (with, day) = planned_on(&input, 3, None);
+    let out = run(&with);
+    let (m, m0) = (&out.meters[0], &plain.meters[0]);
+    let u = m.used_pct_est;
+    let k = m.days.iter().position(|d| d.planned_reset).expect("the planned day is flagged");
+    assert_eq!(m.days[k].start, day);
+    assert!(m0.days.iter().all(|d| !d.planned_reset));
+    let today = m.days.iter().find(|d| d.when == "today").unwrap();
+    let before: f64 = (today.budget_pts - m.pace.today_spent_pts) + m.days[..k].iter().filter(|d| d.when == "future").map(|d| d.budget_pts).sum::<f64>();
+    let after: f64 = m.days[k..].iter().map(|d| d.budget_pts).sum();
+    assert!((before - (100.0 - u)).abs() < 0.2, "before the reset: {before} vs {}", 100.0 - u);
+    assert!((after - m.pace.target_pct).abs() < 0.2, "after it: {after} vs {}", m.pace.target_pct);
+    assert!((m.days[k - 1].end_pct_budget - 100.0).abs() < 0.2, "100 on the eve: {}", m.days[k - 1].end_pct_budget);
+    assert!(m.days[k].end_pct_budget < 60.0, "the meter restarts: {}", m.days[k].end_pct_budget);
+    assert!((m.days.last().unwrap().end_pct_budget - m.pace.target_pct).abs() < 0.2);
+    assert!(m.pace.max_pts_per_day > m0.pace.max_pts_per_day + 5.0, "{} vs {}", m.pace.max_pts_per_day, m0.pace.max_pts_per_day);
+    assert!(m.pace.today_budget_pts >= m0.pace.today_budget_pts - 0.01);
+    // the ideal curve climbs to 100 before the reset, restarts from zero, ends on the target
+    let ideal = &m.series.ideal;
+    let at = |ts: i64| ideal.iter().rev().find(|p| p[0] <= ts as f64).map(|p| p[1]).unwrap();
+    assert!(at(day) >= 99.0 && at(day + 3600) < 30.0, "{} then {}", at(day), at(day + 3600));
+    assert!((ideal.last().unwrap()[1] - m.pace.target_pct).abs() < 0.1);
+    // the prognosis of that day, and the advice that carries it
+    let g = &out.resets.grants[0];
+    assert_eq!((g.action.as_str(), g.planned_at), ("planned", Some(day)));
+    let p = g.plan.as_ref().expect("a prognosis");
+    assert_eq!(p.at, day);
+    assert!((p.gain_pts - m.days[k].reset_gain_pts).abs() < 0.01, "{} vs {}", p.gain_pts, m.days[k].reset_gain_pts);
+    assert!((p.gain_pts - (p.meter_then_pct + p.usable_after_pts - 100.0).clamp(0.0, 100.0)).abs() < 0.02);
+    assert!((p.lost_pts - (100.0 - p.gain_pts)).abs() < 0.02);
+    assert!(g.summary.starts_with("prévu "), "{}", g.summary);
+    assert!(out.advice.actions[0].starts_with("Reset hebdomadaire prévu "), "{:?}", out.advice.actions);
+    assert!(out.resets.headline.starts_with("Reset hebdomadaire prévu "), "{}", out.resets.headline);
+}
+
+/// On the last day there is no time left to use what the reset gives back: the prognosis says
+/// what is lost and names a better day.
+#[test]
+fn a_reset_planned_too_late_names_a_better_day() {
+    let input = week_at(42, 26.0, 20.0);
+    let n = run(&input).meters[0].days.len();
+    let (with, day) = planned_on(&input, n - 1, None);
+    let out = run(&with);
+    let g = &out.resets.grants[0];
+    let p = g.plan.as_ref().unwrap();
+    assert_eq!(p.verdict, "poor");
+    assert!(p.usable_after_pts < 40.0, "little time after it: {}", p.usable_after_pts);
+    let best = p.best_at.expect("a better day");
+    assert!(best < day && p.best_gain_pts >= p.gain_pts + 10.0, "{best} {} vs {}", p.best_gain_pts, p.gain_pts);
+    assert!(g.advice.contains("Meilleur jour"), "{}", g.advice);
+    assert!(g.summary.contains("serait mieux") || g.summary.contains("presque sans effet"), "{}", g.summary);
+    // the best day itself is a good plan
+    let k = out.meters[0].days.iter().position(|d| d.start.max(with.now) == best).unwrap();
+    let (good, _) = planned_on(&input, k, None);
+    assert_eq!(run(&good).resets.grants[0].plan.as_ref().unwrap().verdict, "good");
+}
+
+/// Planned today: the reset is for now, so today's budget is what is left plus today's share of
+/// the fresh allowance. Planned after its expiry: the plan is refused with the reason.
+#[test]
+fn a_reset_planned_today_or_after_its_expiry() {
+    let input = week_at(43, 50.0, 55.0);
+    let plain = run(&input);
+    let k = plain.meters[0].days.iter().position(|d| d.when == "today").unwrap();
+    let (with, _) = planned_on(&input, k, None);
+    let out = run(&with);
+    let (m, m0) = (&out.meters[0], &plain.meters[0]);
+    assert!(m.days[k].planned_reset);
+    assert!(m.pace.today_budget_pts >= 100.0 - m.used_pct_est - 0.1, "{}", m.pace.today_budget_pts);
+    assert!(m.pace.today_budget_pts > m0.pace.today_budget_pts + 20.0);
+    assert!(out.resets.grants[0].summary.starts_with("prévu aujourd'hui"), "{}", out.resets.grants[0].summary);
+    // a plan after the expiry
+    let (late, day) = planned_on(&input, k + 2, Some(input.now + 86_400));
+    let out = run(&late);
+    let g = &out.resets.grants[0];
+    assert!(day > input.now + 86_400);
+    assert_eq!(g.plan.as_ref().unwrap().verdict, "expired");
+    assert_eq!(g.action, "soon");
+    assert!(g.advice.contains("avance-le"), "{}", g.advice);
+    assert!(out.meters[0].days.iter().all(|d| !d.planned_reset), "an expired reset does not reshape the plan");
 }

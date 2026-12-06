@@ -8,10 +8,21 @@
 //! when it is used, so the best moment is when the meter is at its highest: at 100 %, or just
 //! before the reset expires. Used right before the weekly slot it is wasted.
 //!
+//! A reset can be planned on a day of the week, like the "away" and "intense" day modes. Its
+//! worth that day is counted in capacity, not in habit (at the usual rhythm a week fits in one
+//! allowance, with or without a reset): `C` being what the user can consume in a week when
+//! pushing (the record day of the history scaled to a week by the rhythm) and `A0` the rhythm
+//! of the window, the meter can be at `then = min(100, U + C (A0(r) - A0(x)))`
+//! when the reset is used, and `after = min(100, C (1 - A0(r)))` points of the fresh allowance
+//! can still be consumed before the weekly slot. The reset adds `then + after - 100` points:
+//! used too early it throws away what was not consumed yet, too late it gives back points
+//! there is no time left to use.
+//!
 //! Nothing here reads the grants from Claude (no surface exposes them): the user declares them,
 //! and the core removes one when the meter shows it was used (`MeterOutput::resets`).
 
 use crate::fmt_fr::{self, amount, pct};
+use crate::pace;
 use crate::types::*;
 use crate::tz::Tz;
 use crate::util::*;
@@ -31,6 +42,63 @@ pub(crate) struct MeterG<'a> {
     pub pace: &'a Pace,
     /// [ts, p10, p50, p90] from now to the end of the window.
     pub fan: &'a [[f64; 4]],
+    pub start: i64,
+    /// Elapsed hours of the window.
+    pub x_h: f64,
+    /// Cumulative rhythm of the window (day modes applied).
+    pub a0: &'a [f64],
+    /// What the user can consume in a week when pushing, at least 100.
+    pub c_week: f64,
+    pub days: &'a [DayPlan],
+}
+
+pub(crate) struct Gain {
+    /// Points the reset adds to what can be consumed before the weekly slot (0..100).
+    pub gain: f64,
+    /// Meter value when it is used, spending freely until then.
+    pub then: f64,
+    /// Points of the fresh allowance there is time to consume after it.
+    pub after: f64,
+}
+
+/// What a weekly limit reset used `r_h` hours into the window brings (module header).
+pub(crate) fn weekly_gain(a0: &[f64], x_h: f64, u: f64, c_week: f64, r_h: f64) -> Gain {
+    let r = r_h.max(x_h);
+    let (ax, ar) = (pace::at(a0, x_h), pace::at(a0, r));
+    let then = (u + c_week * (ar - ax).max(0.0)).min(100.0);
+    let after = (c_week * (1.0 - ar).max(0.0)).min(100.0);
+    Gain { gain: clampf(then + after - 100.0, 0.0, 100.0), then, after }
+}
+
+/// The same for a day of the plan, from `h0` to `h1` hours into the window: used at its start,
+/// except today, where the reset waits for the meter to reach 100, tonight at the latest (the
+/// better of now and the end of the day).
+pub(crate) fn weekly_gain_day(a0: &[f64], x_h: f64, u: f64, c_week: f64, h0: f64, h1: f64) -> Gain {
+    let at_start = weekly_gain(a0, x_h, u, c_week, h0);
+    if h0 > x_h {
+        return at_start;
+    }
+    let tonight = weekly_gain(a0, x_h, u, c_week, h1);
+    if tonight.gain > at_start.gain {
+        tonight
+    } else {
+        at_start
+    }
+}
+
+/// The day of the plan the user chose for a reset, while it is not over.
+fn planned_day<'a>(m: &MeterG<'a>, at: Option<i64>) -> Option<&'a DayPlan> {
+    let at = at?;
+    m.days.iter().find(|d| d.start <= at && at < d.end && d.when != "past")
+}
+
+/// "aujourd'hui", "samedi".
+fn day_word(d: &DayPlan, tz: &Tz) -> String {
+    if d.when == "today" {
+        "aujourd'hui".into()
+    } else {
+        fmt_fr::weekday(tz.local(d.start).wd).into()
+    }
 }
 
 /// Under this many points a reset gives back nothing worth a click.
@@ -97,15 +165,27 @@ struct Verdict {
     advice: String,
     use_by: Option<i64>,
     gives_back: Vec<MeterValue>,
-    /// 0 = act now, 1 = act before it expires, 2 = keep for a limit that is coming, 3 = nothing to do.
+    /// 0 = act now, 1 = act before it expires (or a plan to revise), 2 = keep for a limit that
+    /// is coming (or a plan that holds), 3 = nothing to do.
     rank: u8,
+    planned_at: Option<i64>,
+    plan: Option<GrantPlan>,
 }
 
-fn weekly(m: &MeterG, all: &[MeterG], x: Option<i64>, tz: &Tz, now: i64) -> Verdict {
+fn weekly(m: &MeterG, all: &[MeterG], x: Option<i64>, planned_at: Option<i64>, tz: &Tz, now: i64) -> Verdict {
     let gives_back: Vec<MeterValue> =
         all.iter().filter(|o| o.weekly && o.observed).map(|o| MeterValue { meter: o.key.to_string(), pct: r2(o.u.min(100.0)) }).collect();
     let expires_first = x.is_some_and(|x| x <= m.end);
-    let v = |action, rank, summary: String, advice: String, use_by| Verdict { action, summary, advice, use_by, gives_back: gives_back.clone(), rank };
+    let v = |action, rank, summary: String, advice: String, use_by| Verdict {
+        action,
+        summary,
+        advice,
+        use_by,
+        gives_back: gives_back.clone(),
+        rank,
+        planned_at: None,
+        plan: None,
+    };
     let nb = fmt_fr::NBSP;
     let at_limit = format!("à garder pour quand tu atteins 100{nb}%");
     if m.u >= 99.5 {
@@ -128,6 +208,88 @@ fn weekly(m: &MeterG, all: &[MeterG], x: Option<i64>, tz: &Tz, now: i64) -> Verd
         } else {
             v("hold", 3, format!("expire {rel}, sans effet"), format!("Il expire {rel} et le compteur est presque vide : il ne te rendrait rien."), Some(x))
         };
+    }
+    // The user chose a day: say what the reset brings and loses there, and name a better day.
+    if let Some(day) = planned_day(m, planned_at) {
+        let at = day.start.max(now);
+        let word = day_word(day, tz);
+        let hours = |t: i64| (t - m.start) as f64 / 3600.0;
+        if let Some(x) = x.filter(|x| *x <= at) {
+            let mut out = v(
+                "soon",
+                1,
+                format!("prévu {word}, après son expiration"),
+                format!("Tu l'as prévu {word}, mais il expire {} : avance-le.", fmt_fr::absolute(tz, x)),
+                Some(x),
+            );
+            out.planned_at = Some(day.start);
+            out.plan = Some(GrantPlan { at, verdict: "expired".into(), lost_pts: 100.0, ..Default::default() });
+            return out;
+        }
+        let today = day.when == "today";
+        let g = weekly_gain_day(m.a0, m.x_h, m.u, m.c_week, hours(day.start), hours(day.end));
+        // the best of the days left (the earliest among equals), before the expiry
+        let mut best: Option<(f64, &DayPlan)> = None;
+        for d in m.days.iter().filter(|d| d.when != "past" && x.is_none_or(|x| d.start.max(now) < x)) {
+            let gd = weekly_gain_day(m.a0, m.x_h, m.u, m.c_week, hours(d.start), hours(d.end)).gain;
+            if best.is_none_or(|b| gd > b.0 + 1e-9) {
+                best = Some((gd, d));
+            }
+        }
+        let better = best.filter(|b| b.0 >= g.gain + 10.0 && b.1.start != day.start);
+        let useless = g.gain < 10.0 && better.is_none();
+        let exp = expiry_clause(x, tz);
+        let mut advice = if useless {
+            format!(
+                "Prévu {word} : il ne t'apporterait presque rien cette semaine, il ne reste pas assez de temps pour consommer ce qu'il rend. Garde-le pour une semaine plus chargée.{exp}"
+            )
+        } else {
+            let mut s = if today {
+                format!(
+                    "Prévu aujourd'hui : utilise-le quand ton compteur atteint 100{nb}%, ce soir au plus tard. Jusqu'à {} de plus à consommer avant le reset de la semaine.",
+                    fmt_fr::points(g.gain)
+                )
+            } else {
+                format!("Prévu {word} : jusqu'à {} de plus à consommer avant le reset de la semaine.", fmt_fr::points(g.gain))
+            };
+            if g.then < 90.0 {
+                let when = if today { "ce soir" } else { "à ce moment-là" };
+                s.push_str(&format!(" Ton compteur ne sera que vers {} {when}, même en poussant : le reste est perdu.", pct(g.then)));
+            }
+            if g.after < 90.0 {
+                s.push_str(&format!(" Après lui, il reste le temps d'utiliser environ {}.", fmt_fr::points(g.after)));
+            }
+            if let Some((bg, bd)) = better {
+                s.push_str(&format!(" Meilleur jour : {} (jusqu'à {}).", day_word(bd, tz), fmt_fr::points(bg)));
+            }
+            s
+        };
+        if m.forecast.hit_ts_p50.is_some_and(|t| t < at) {
+            advice.push_str(&format!(" À ton rythme tu atteins 100{nb}%{} avant ce jour : utilise-le à ce moment-là.", hit_clause(m, tz, now)));
+        }
+        let summary = if useless {
+            format!("prévu {word} : presque sans effet")
+        } else {
+            let mut s = format!("prévu {word} : jusqu'à +{}{nb}pts", amount(g.gain));
+            if let Some((_, bd)) = better {
+                s.push_str(&format!(", {} serait mieux", day_word(bd, tz)));
+            }
+            s
+        };
+        let poor = useless || better.is_some();
+        let mut out = v("planned", if poor { 1 } else { 2 }, summary, advice, None);
+        out.planned_at = Some(day.start);
+        out.plan = Some(GrantPlan {
+            at,
+            gain_pts: r2(g.gain),
+            meter_then_pct: r2(g.then),
+            usable_after_pts: r2(g.after),
+            lost_pts: r2(100.0 - g.gain),
+            best_at: better.map(|b| b.1.start.max(now)),
+            best_gain_pts: r2(best.map(|b| b.0).unwrap_or(g.gain)),
+            verdict: if poor { "poor" } else { "good" }.into(),
+        });
+        return out;
     }
     if let Some(x) = x.filter(|_| expires_first) {
         let later = projected(m.fan, x, m.u);
@@ -174,7 +336,7 @@ fn weekly(m: &MeterG, all: &[MeterG], x: Option<i64>, tz: &Tz, now: i64) -> Verd
     v("hold", 3, "à garder".into(), format!("Rien ne presse : garde-le pour une semaine où tu atteins la limite.{exp}"), None)
 }
 
-fn scoped(fam: &str, all: &[MeterG], x: Option<i64>, tz: &Tz, now: i64) -> Verdict {
+fn scoped(fam: &str, all: &[MeterG], x: Option<i64>, planned_at: Option<i64>, tz: &Tz, now: i64) -> Verdict {
     let name = fmt_fr::family_name(fam);
     let key = format!("weekly_scoped:{fam}");
     let nb = fmt_fr::NBSP;
@@ -198,7 +360,7 @@ fn scoped(fam: &str, all: &[MeterG], x: Option<i64>, tz: &Tz, now: i64) -> Verdi
             ),
             None => ("hold", 3, "compteur non mesuré".to_string(), format!("Compteur {name} non mesuré : Cadence ne sait pas ce qu'il rendrait.")),
         };
-        return Verdict { action, summary, advice, use_by: x.filter(|_| action == "now"), gives_back: Vec::new(), rank };
+        return Verdict { action, summary, advice, use_by: x.filter(|_| action == "now"), gives_back: Vec::new(), rank, planned_at: None, plan: None };
     };
     let parent = s.parent.and_then(|pk| all.iter().find(|m| m.key == pk));
     let share = s.share.filter(|v| v.is_finite() && *v > 0.0);
@@ -207,7 +369,16 @@ fn scoped(fam: &str, all: &[MeterG], x: Option<i64>, tz: &Tz, now: i64) -> Verdi
     if let (Some(p), Some(b)) = (parent, back_parent) {
         gives_back.push(MeterValue { meter: p.key.to_string(), pct: r2(b) });
     }
-    let v = |action, rank, summary: String, advice: String, use_by| Verdict { action, summary, advice, use_by, gives_back: gives_back.clone(), rank };
+    let v = |action, rank, summary: String, advice: String, use_by| Verdict {
+        action,
+        summary,
+        advice,
+        use_by,
+        gives_back: gives_back.clone(),
+        rank,
+        planned_at: None,
+        plan: None,
+    };
     let worth = match back_parent {
         Some(b) => format!("il remet le compteur {name} à zéro et rend {} à la semaine", fmt_fr::points(b)),
         None => format!("il remet le compteur {name} à zéro"),
@@ -235,6 +406,53 @@ fn scoped(fam: &str, all: &[MeterG], x: Option<i64>, tz: &Tz, now: i64) -> Verdi
         } else {
             v("hold", 3, format!("expire {rel}, sans effet"), format!("Il expire {rel} et tu n'as presque pas utilisé {name} : il ne te rendrait rien."), Some(x))
         };
+    }
+    // The user chose a day: what it gives back then, and whether there is time left to use it.
+    if let Some(day) = planned_day(s, planned_at) {
+        let at = day.start.max(now);
+        let word = day_word(day, tz);
+        if let Some(x) = x.filter(|x| *x <= at) {
+            let mut out = v(
+                "soon",
+                1,
+                format!("prévu {word}, après son expiration"),
+                format!("Tu l'as prévu {word}, mais il expire {} : avance-le.", fmt_fr::absolute(tz, x)),
+                Some(x),
+            );
+            out.planned_at = Some(day.start);
+            out.plan = Some(GrantPlan { at, verdict: "expired".into(), ..Default::default() });
+            return out;
+        }
+        let then = projected(s.fan, at, s.u);
+        let back = share.map(|sh| sh * then).unwrap_or(0.0);
+        let after = parent.map(|p| (p.c_week * (1.0 - pace::at(p.a0, ((at - p.start) as f64 / 3600.0).max(p.x_h))).max(0.0)).min(100.0));
+        let gain = after.map(|a| back.min(a)).unwrap_or(back);
+        let mut advice = format!(
+            "Prévu {word} : {name} sera vers {} à ton rythme, il rendra environ {} à la semaine.",
+            pct(then),
+            fmt_fr::points(back)
+        );
+        if let Some(a) = after.filter(|a| *a < back - 5.0) {
+            advice.push_str(&format!(" Il ne restera le temps d'en utiliser qu'environ {}.", fmt_fr::points(a)));
+        }
+        if then < 30.0 {
+            advice.push_str(&format!(" Plus {name} est haut quand tu l'utilises, plus il rend."));
+        }
+        let poor = gain < 5.0;
+        let summary = if poor { format!("prévu {word} : presque sans effet") } else { format!("prévu {word} : environ +{}{nb}pts", amount(gain)) };
+        let mut out = v("planned", if poor { 1 } else { 2 }, summary, advice, None);
+        out.planned_at = Some(day.start);
+        out.plan = Some(GrantPlan {
+            at,
+            gain_pts: r2(gain),
+            meter_then_pct: r2(then),
+            usable_after_pts: r2(after.unwrap_or(0.0)),
+            lost_pts: r2((back - gain).max(0.0)),
+            best_at: None,
+            best_gain_pts: r2(gain),
+            verdict: if poor { "poor" } else { "good" }.into(),
+        });
+        return out;
     }
     if let Some(x) = x.filter(|_| expires_first) {
         let when = fmt_fr::absolute(tz, x);
@@ -272,9 +490,9 @@ pub(crate) fn advise(meters: &[MeterG], grants: &[ResetGrant], tz: &Tz, now: i64
             continue;
         }
         let kind = g.kind.trim().to_ascii_lowercase();
-        let v = match (family_of(&kind), primary) {
-            (Some(f), _) => scoped(f, meters, x, tz, now),
-            (None, Some(p)) => weekly(p, meters, x, tz, now),
+        let mut v = match (family_of(&kind), primary) {
+            (Some(f), _) => scoped(f, meters, x, g.planned_at, tz, now),
+            (None, Some(p)) => weekly(p, meters, x, g.planned_at, tz, now),
             (None, None) => Verdict {
                 action: "hold",
                 summary: "à garder".into(),
@@ -282,8 +500,17 @@ pub(crate) fn advise(meters: &[MeterG], grants: &[ResetGrant], tz: &Tz, now: i64
                 use_by: None,
                 gives_back: Vec::new(),
                 rank: 3,
+                planned_at: None,
+                plan: None,
             },
         };
+        // planned for a later week: nothing to compute yet
+        if let (None, Some(t), Some(p)) = (&v.plan, g.planned_at, primary) {
+            if t >= p.end && x.is_none_or(|x| x > t) {
+                v.advice.push_str(&format!(" Prévu {} : le calcul se fera quand cette semaine-là aura commencé.", fmt_fr::day_long(tz, t)));
+                v.planned_at = Some(t);
+            }
+        }
         rows.push((
             v.rank,
             GrantOutput {
@@ -296,6 +523,8 @@ pub(crate) fn advise(meters: &[MeterG], grants: &[ResetGrant], tz: &Tz, now: i64
                 summary: v.summary,
                 advice: v.advice,
                 use_by: v.use_by,
+                planned_at: v.planned_at,
+                plan: v.plan,
             },
         ));
     }
@@ -325,6 +554,9 @@ pub(crate) fn amend(advice: &mut Advice, resets: &ResetsOutput) {
         return;
     };
     let line = match (advice.code.as_str(), g.action.as_str()) {
+        ("no_data", _) => return,
+        // the user planned it on a day: the prognosis of that day comes first
+        (_, "planned") => format!("{} {}", g.label, g.summary),
         ("limit_reached", "now") => format!("{} en réserve : {} (Réglages > Utilisation, dans Claude)", g.label, g.summary),
         ("limit_reached", _) => return,
         ("will_hit" | "may_hit", _) => format!("{} en réserve : {}", g.label, g.summary),

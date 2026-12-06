@@ -146,13 +146,15 @@ pub fn evaluate(conn: &Connection, cfg: &Config, now: i64, input: &EngineInput, 
     if n.reset_reminder {
         for g in &out.resets.grants {
             let soon = g.action == "soon" && g.use_by.is_some_and(|t| t - now <= 86_400);
-            if g.action == "now" || soon {
+            // the day the user planned for it has come
+            let today = g.action == "planned" && g.plan.as_ref().is_some_and(|p| p.at <= now + 60);
+            if g.action == "now" || soon || today {
                 notes.push(Note {
                     id: format!("grant:{}", g.id),
                     tone: "opportunity".into(),
                     title: format!("{} : {}", g.label, g.summary),
                     body: g.advice.clone(),
-                    key: format!("grant:{}:{}", g.id, g.action),
+                    key: format!("grant:{}:{}:{}", g.id, g.action, g.planned_at.unwrap_or(0)),
                 });
             }
         }
