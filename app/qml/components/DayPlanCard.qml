@@ -46,6 +46,10 @@ Card {
     property int pendingId: -1
     // A `reset-plan` in flight on that day: "on" | "off" | "".
     property string pendingReset: ""
+    // Declaring a first reset from here (the full list lives in the settings).
+    property bool declaring: false
+    property int addId: -1
+    property string addError: ""
 
     // Local date of a day of the plan, as `day-set --date` expects it. A day starts at the
     // rollover hour, so a first day cut by the window bounds may begin after midnight.
@@ -72,6 +76,13 @@ Card {
     Connections {
         target: Backend
         function onResult(id, data) {
+            if (id === plan.addId) {
+                // the reset is declared: the recomputed dashboard brings its switch on the days
+                plan.addId = -1
+                plan.declaring = false
+                if (!Backend.fixtureMode) Backend.refresh()
+                return
+            }
             if (id !== plan.pendingId) return
             plan.pendingId = -1
             if (plan.pendingReset.length > 0) {
@@ -82,6 +93,7 @@ Card {
             giveUp.restart()
         }
         function onFailed(id, message) {
+            if (id === plan.addId) { plan.addId = -1; plan.addError = message; return }
             if (id !== plan.pendingId) return
             plan.pendingId = -1
             plan.pendingDate = ""
@@ -375,6 +387,71 @@ Card {
             wrapMode: Text.WordWrap
             Layout.fillWidth: true
             Layout.leftMargin: 6
+        }
+    }
+
+    // Limit resets. Declared ones bring the reset switch on the days above; with none declared
+    // nothing would say the feature exists, so this line is the way in.
+    ColumnLayout {
+        visible: plan.canSetModes && plan.grants.length === 0
+        Layout.fillWidth: true
+        spacing: 8
+        Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            Icon { name: "refresh"; size: 14; color: Theme.accent; Layout.alignment: Qt.AlignVCenter }
+            Text {
+                text: "Claude t'a offert un reset (« Reset for free ») ? Déclare-le : tu pourras le placer sur un jour, et Cadence dira ce qu'il rapporte."
+                color: Theme.text3
+                font.pixelSize: Theme.fsSmall
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+            }
+            Button {
+                visible: !plan.declaring
+                text: "Déclarer un reset"
+                icon: "plus"
+                compact: true
+                onClicked: plan.declaring = true
+            }
+        }
+        Flow {
+            visible: plan.declaring
+            Layout.fillWidth: true
+            spacing: 10
+            Segmented {
+                id: newKind
+                model: [{ value: "weekly", label: "Hebdomadaire" }, { value: "fable", label: "Fable" }]
+                current: "weekly"
+            }
+            Field { id: newExpiry; implicitWidth: 190; placeholderText: "expire le jj/mm/aaaa" }
+            Button {
+                text: "Ajouter"
+                icon: "plus"
+                kind: "primary"
+                onClicked: {
+                    if (plan.addId >= 0) return
+                    const args = { kind: newKind.current }
+                    if (newExpiry.text.trim().length) {
+                        const day = Fmt.parseDate(newExpiry.text)
+                        if (!day) { plan.addError = "Date attendue au format jj/mm/aaaa (ou laisse vide si tu ne la connais pas)."; return }
+                        args.expires = String(Math.round(day) + 86399)   // until the end of that day
+                    }
+                    plan.addError = ""
+                    plan.addId = Backend.call("reset-add", args)
+                    newExpiry.text = ""
+                }
+            }
+            Button { text: "Annuler"; kind: "ghost"; onClicked: { plan.declaring = false; plan.addError = "" } }
+        }
+        Text {
+            visible: plan.addError.length > 0
+            text: plan.addError
+            color: Theme.danger
+            font.pixelSize: Theme.fsSmall
+            wrapMode: Text.WordWrap
+            Layout.fillWidth: true
         }
     }
 }
