@@ -17,6 +17,16 @@ pub(crate) struct MeterAdv<'a> {
     pub forecast: &'a Forecast,
     pub pace: &'a Pace,
     pub days: &'a [DayPlan],
+    /// For a scoped meter: the most of it the parent meter leaves room for before the reset.
+    pub room_cap: Option<f64>,
+}
+
+impl MeterAdv<'_> {
+    /// Points this meter is expected to leave unused that can really be spent.
+    fn waste(&self) -> f64 {
+        let w = self.forecast.waste_pts_p50;
+        self.room_cap.map_or(w, |c| w.min(c))
+    }
 }
 
 fn severity(m: &MeterAdv, now: i64) -> u8 {
@@ -34,9 +44,9 @@ fn severity(m: &MeterAdv, now: i64) -> u8 {
         3
     } else if !m.observed || f.method == "none" {
         0
-    } else if m.end - now <= 86_400 && f.waste_pts_p50 >= 5.0 {
+    } else if m.end - now <= 86_400 && m.waste() >= 5.0 {
         2
-    } else if f.waste_pts_p50 >= 8.0 {
+    } else if m.waste() >= 8.0 {
         1
     } else {
         0
@@ -261,7 +271,7 @@ pub(crate) fn advise(meters: &[MeterAdv], modes: &ModesOutput, tz: &Tz, now: i64
         2 => {
             a.tone = "opportunity".into();
             a.code = "burn_before_reset".into();
-            a.title = format!("{} points à utiliser avant {}", amount(f.waste_pts_p50), reset_abs);
+            a.title = format!("{} points à utiliser avant {}", amount(m.waste()), reset_abs);
             a.body = format!(
                 "Il reste {} et tu n'en consommeras qu'environ {} à ton rythme. Ce qui reste est perdu au reset.",
                 pct((100.0 - m.u).max(0.0)),
@@ -285,7 +295,7 @@ pub(crate) fn advise(meters: &[MeterAdv], modes: &ModesOutput, tz: &Tz, now: i64
         1 => {
             a.tone = "opportunity".into();
             a.code = "under_use".into();
-            a.title = format!("Tu vas laisser environ {} inutilisés", pct(f.waste_pts_p50));
+            a.title = format!("Tu vas laisser environ {} inutilisés", pct(m.waste()));
             a.body = format!(
                 "Projection {}{} : {} ({}).",
                 fin_txt,

@@ -1443,6 +1443,7 @@ fn recent_runway_sentence_only_when_it_differs_from_the_usual_rhythm() {
             forecast: &fc,
             pace: &pace,
             days: &[],
+            room_cap: None,
         };
         crate::advice::advise(&[m], &ModesOutput::default(), &tz, now, 4).body
     };
@@ -1451,6 +1452,51 @@ fn recent_runway_sentence_only_when_it_differs_from_the_usual_rhythm() {
     assert!(body(None, Some(1.5)).contains("dernières 24"));
     assert!(!body(Some(2.0), None).contains("dernières 24"));
     assert!(!body(Some(2.0), Some(4.5)).contains("dernières 24"), "after the reset: not shown");
+}
+
+#[test]
+fn scoped_meter_room_is_capped_by_its_parent() {
+    // 94 % on the weekly meter, 45 % on the Fable one: the Fable meter's 53 points are not
+    // spendable, since every Fable point also counts against the weekly meter.
+    let tz = crate::tz::Tz::new("Europe/Paris").0;
+    let now = ANCHOR - 86_400 - 6 * 3600;
+    let all = Forecast { method: "analog".into(), p10: 94.0, p50: 98.0, p90: 100.0, p_hit: 0.06, waste_pts_p50: 2.0, ..Default::default() };
+    let fable = Forecast { method: "analog".into(), p10: 45.0, p50: 47.0, p90: 48.0, waste_pts_p50: 53.0, ..Default::default() };
+    let pace = Pace { target_pct: 97.0, throttle: Some(10.0), days_remaining: 1.2, ..Default::default() };
+    let mk = |key, primary, u, fc, room_cap| crate::advice::MeterAdv {
+        key,
+        label: key,
+        observed: true,
+        weekly: true,
+        primary,
+        u,
+        target: 97.0,
+        end: ANCHOR,
+        forecast: fc,
+        pace: &pace,
+        days: &[],
+        room_cap,
+    };
+    let a = crate::advice::advise(
+        &[mk("weekly_all", true, 94.0, &all, None), mk("weekly_fable", false, 45.0, &fable, Some(2.0))],
+        &ModesOutput::default(),
+        &tz,
+        now,
+        4,
+    );
+    assert_ne!(a.code, "under_use", "{a:?}");
+    assert_eq!(a.meter, "weekly_all");
+    // with a parent that has room, the scoped meter still raises it, capped
+    let roomy = Forecast { waste_pts_p50: 30.0, ..all.clone() };
+    let b = crate::advice::advise(
+        &[mk("weekly_all", true, 60.0, &roomy, None), mk("weekly_fable", false, 45.0, &fable, Some(30.0))],
+        &ModesOutput::default(),
+        &tz,
+        now,
+        4,
+    );
+    assert_eq!(b.code, "under_use");
+    assert!(b.title.contains("30"), "{}", b.title);
 }
 
 #[test]

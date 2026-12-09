@@ -1227,6 +1227,11 @@ pub(crate) fn run(input: &EngineInput) -> EngineOutput {
             forecast: &l.out.forecast,
             pace: &l.out.pace,
             days: &l.out.days,
+            // Use of a scoped meter also counts against its parent: what it can still take
+            // before the reset is capped by the room the parent will leave (in this meter's points).
+            room_cap: m.parent.as_ref().and_then(|pk| p.meters.iter().position(|x| &x.key == pk)).map(|j| {
+                lives[j].out.forecast.waste_pts_p50.max(0.0) / m.share.filter(|s| *s > 0.0).unwrap_or(1.0)
+            }),
         })
         .collect();
     out.advice = advice::advise(&adv, &out.modes, &p.tz, now, cfg.day_start_hour);
