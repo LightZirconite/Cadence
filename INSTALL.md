@@ -41,7 +41,8 @@ Run these and keep the answers; do not assume.
 uname -s -m                                   # system and architecture
 command -v curl tar bash                      # all three are needed
 command -v claude && claude --version         # Claude Code, for the plugin (optional)
-command -v cld && cld --version               # is Cadence already installed?
+command -v cld cld-help                       # is Cadence already installed?
+ls -d ~/.local/share/cld-help ~/.config/cld-help ~/.local/state/cld-help 2>/dev/null
 cat ~/.config/cld-help/install.conf 2>/dev/null   # how it was installed, if it was
 ```
 
@@ -62,9 +63,45 @@ What the answers mean:
   without it (`--no-plugin`) or to install Claude Code first.
 - **`systemctl --user` does not work** (no systemd, a container, WSL without systemd): there is no
   background service and no automatic update. Ask the user, then use `--no-service`.
-- **Already installed**: running the installer again updates it in place and keeps the data.
-  If `install.conf` says `CHANNEL=dev`, the user installed it from a clone of the repository:
-  ask before replacing that with the release.
+- **Already installed**, in any way (an earlier release, a build from a clone, a copy by hand):
+  if any command or directory above exists, go to step 2b first. Cadence is always installed
+  fresh, through the official installer.
+
+## 2b. Remove any previous installation completely
+
+Only when step 2 found something. Tell the user in one sentence that the existing Cadence,
+its data included, is deleted and reinstalled cleanly, then do it:
+
+```sh
+pkill -x cld-help 2>/dev/null || true                  # quit the app if it runs
+if [ -x ~/.local/share/cld-help/uninstall.sh ]; then
+  ~/.local/share/cld-help/uninstall.sh --purge --yes
+else                                                    # older installs: the repository's uninstaller
+  curl -fsSL https://raw.githubusercontent.com/LightZirconite/Cadence/main/packaging/uninstall.sh | bash -s -- --purge --yes
+fi
+rm -rf ~/.local/share/cld-help ~/.local/state/cld-help ~/.config/cld-help   # what the uninstaller keeps (archive/)
+```
+
+On macOS, also remove a copy dragged into `/Applications`: `rm -rf /Applications/Cadence.app`
+(only if it exists). Never delete a clone of the repository: those are the user's own files;
+only the installation goes.
+
+Check that nothing is left; every command must print nothing:
+
+```sh
+command -v cld cld-help
+ls -d ~/.local/share/cld-help ~/.local/state/cld-help ~/.config/cld-help 2>/dev/null
+claude plugin list 2>/dev/null | grep cld-help
+```
+
+- Linux: `systemctl --user list-unit-files 'cld-help*' --no-legend` prints nothing.
+- macOS: `ls ~/Library/LaunchAgents | grep cld-help` and `ls -d ~/Applications/Cadence.app 2>/dev/null`
+  print nothing.
+
+If something is left, remove it (`systemctl --user disable --now <unit>` then delete its file;
+`launchctl bootout gui/$(id -u)/<label>` then delete the plist; `claude plugin uninstall
+cld-help@cadence --scope user` and `claude plugin marketplace remove cadence`), check again, then
+go on to step 3.
 
 ## 3. Install
 
