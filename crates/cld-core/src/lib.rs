@@ -16,4 +16,5 @@ pub mod platform;
 pub mod report;
 pub mod sources;
 pub mod transcripts;
+pub mod update;
 pub mod util;

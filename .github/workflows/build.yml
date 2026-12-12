@@ -1,0 +1,167 @@
+# The release archives for Linux and macOS, built and tested. Called by ci.yml (every push and
+# pull request) and by release.yml (version tags): a release ships what CI has tested.
+#
+#   linux        Qt 6.12 (official build) on Ubuntu 22.04, cld + app, packaging/bundle.sh puts
+#                the Qt the app needs next to it
+#   linux-test   a clean Ubuntu 24.04 without Qt: the app renders every page from the archive,
+#                then tools/test-release.sh with the systemd user units: install.sh, the daily
+#                update to a newer release, a bad checksum refused, uninstall
+#   macos        universal (arm64 + x86_64) cld and app, macdeployqt, ad hoc signature
+#   macos-test   the same on another Mac, with the launchd agents
+name: Build
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Version written into the archives (default, the one in crates/cld-core/Cargo.toml)
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CLD_HELP_NO_NOTIFY: "1"
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  linux:
+    name: build (Linux x86_64)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.12.*"
+          cache: true
+      - name: Ninja, patchelf
+        run: sudo apt-get update && sudo apt-get install -y ninja-build patchelf libxkbcommon-dev
+      - name: cld
+        run: cargo build --release -p cld-core --locked
+      - name: App
+        run: |
+          cmake -S app -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+      - name: Archive
+        run: packaging/bundle.sh --cld target/release/cld --app build/cld-help --out dist ${VERSION:+--version "$VERSION"}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cadence-linux-x86_64
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  linux-test:
+    name: test (Linux, Ubuntu 24.04 without Qt)
+    needs: linux
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: cadence-linux-x86_64
+          path: dist
+      - name: The app runs from the archive, without Qt on the machine
+        run: |
+          set -euo pipefail
+          tar -xzf dist/cadence-*-linux-x86_64.tar.gz -C "$RUNNER_TEMP"
+          app=$(echo "$RUNNER_TEMP"/cadence-*/app/bin/cld-help)
+          ldd "$app" | tee "$RUNNER_TEMP/ldd.txt"
+          if grep "not found" "$RUNNER_TEMP/ldd.txt"; then exit 1; fi
+          # Every Qt library comes from the archive.
+          if grep -i "libqt6" "$RUNNER_TEMP/ldd.txt" | grep -v "$RUNNER_TEMP/cadence-"; then exit 1; fi
+          export QT_QPA_PLATFORM=offscreen
+          mkdir -p shots
+          for page in overview week history stats plan settings; do
+            "$app" --fixture fixtures/on_track --screenshot "shots/$page.png" --page "$page" --size 1280x800
+          done
+          "$app" --fixture fixtures/will_hit --screenshot shots/will_hit-light.png --page overview --theme light --size 600x950
+          "$app" --fixture fixtures/on_track --tray-icon shots/tray-icon.png
+          ls -l shots
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots-Linux
+          path: shots/
+          if-no-files-found: ignore
+      - name: A systemd user session (lingering)
+        run: |
+          sudo loginctl enable-linger "$USER"
+          uid=$(id -u)
+          for _ in $(seq 1 30); do [ -S "/run/user/$uid/bus" ] && break; sleep 1; done
+          echo "XDG_RUNTIME_DIR=/run/user/$uid" >>"$GITHUB_ENV"
+          echo "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus" >>"$GITHUB_ENV"
+      - name: Install, automatic update, uninstall
+        run: tools/test-release.sh dist/cadence-*-linux-x86_64.tar.gz
+
+  macos:
+    name: build (macOS universal)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.12.*"
+          cache: true
+      - name: Ninja
+        run: brew install ninja
+      - name: cld (arm64 + x86_64)
+        run: |
+          set -euo pipefail
+          cargo build --release -p cld-core --locked --target aarch64-apple-darwin
+          cargo build --release -p cld-core --locked --target x86_64-apple-darwin
+          mkdir -p out
+          lipo -create -output out/cld target/aarch64-apple-darwin/release/cld target/x86_64-apple-darwin/release/cld
+          lipo -archs out/cld
+      - name: App (arm64 + x86_64)
+        run: |
+          cmake -S app -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
+          cmake --build build
+      - name: Archive
+        run: packaging/bundle.sh --cld out/cld --app build/cld-help.app --out dist ${VERSION:+--version "$VERSION"}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cadence-macos-universal
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  macos-test:
+    name: test (macOS)
+    needs: macos
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: cadence-macos-universal
+          path: dist
+      - name: The app runs from the archive, without Qt on the machine
+        run: |
+          set -euo pipefail
+          tar -xzf dist/cadence-*-macos-universal.tar.gz -C "$RUNNER_TEMP"
+          bundle=$(echo "$RUNNER_TEMP"/cadence-*/cld-help.app)
+          app="$bundle/Contents/MacOS/cld-help"
+          lipo -archs "$app" "$RUNNER_TEMP"/cadence-*/bin/cld
+          otool -L "$app"
+          codesign --verify --deep --strict "$bundle"
+          mkdir -p shots
+          for page in overview week history stats plan settings; do
+            "$app" --fixture fixtures/on_track --screenshot "shots/$page.png" --page "$page" --size 1280x800
+          done
+          "$app" --fixture fixtures/on_track --tray-icon shots/tray-icon.png
+          ls -l shots
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots-macOS
+          path: shots/
+          if-no-files-found: ignore
+      - name: Install, automatic update, uninstall
+        run: tools/test-release.sh dist/cadence-*-macos-universal.tar.gz

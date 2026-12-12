@@ -1,0 +1,15 @@
+# Cadence: daily update check, started by cld-help-update.timer. packaging/install.sh replaces
+# @UPDATE@ with the installed copy of install.sh (~/.local/share/cld-help/update.sh).
+#
+# Unlike cld-help.service, this one needs the network: it asks GitHub for the latest release and,
+# when it is newer, downloads it (checksum verified) and runs its packaging/install.sh.
+[Unit]
+Description=Cadence: install the latest release when there is a newer one
+Documentation=https://github.com/LightZirconite/Cadence
+
+[Service]
+Type=oneshot
+ExecStart="@UPDATE@" --update --auto
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=30min

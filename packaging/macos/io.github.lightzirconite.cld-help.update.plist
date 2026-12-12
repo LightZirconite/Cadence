@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Cadence : vérification des mises à jour, agent launchd utilisateur. Équivalent macOS de
+  packaging/cld-help-update.{service,timer} ; installé par packaging/install.sh dans
+  ~/Library/LaunchAgents/ après remplacement de @UPDATE@ (copie installée de install.sh) et
+  @STATE_DIR@. Lancé au chargement puis toutes les 6 h ; le script ne vérifie qu'une fois
+  toutes les 12 h.
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>io.github.lightzirconite.cld-help.update</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/bin/bash</string>
+		<string>@UPDATE@</string>
+		<string>--update</string>
+		<string>--auto</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>StartInterval</key>
+	<integer>21600</integer>
+	<key>ProcessType</key>
+	<string>Background</string>
+	<key>Nice</key>
+	<integer>10</integer>
+	<key>LowPriorityIO</key>
+	<true/>
+	<key>StandardOutPath</key>
+	<string>@STATE_DIR@/update.log</string>
+	<key>StandardErrorPath</key>
+	<string>@STATE_DIR@/update.log</string>
+</dict>
+</plist>

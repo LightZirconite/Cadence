@@ -1,13 +1,17 @@
-# Tests on Linux and macOS (GitHub-hosted runners, free for a public repository).
+# Tests on Linux and macOS, for every push and pull request (GitHub-hosted runners, free for a
+# public repository).
 #
 #   rust     cargo test + a smoke run of `cld` and the plugin's shell scripts, Linux and macOS
-#   app      the Qt app: build, screenshots of the demo fixtures (uploaded as artifacts)
-#   macos    the real installation on a Mac: packaging/install.sh under /bin/bash 3.2, the
-#            LaunchAgent running `cld daemon`, a second install (restart), then uninstall.sh
+#   build    build.yml: the release archives (Qt included), their app screenshots, and install.sh
+#            end to end with the systemd units / launchd agents: install, daily update, uninstall
+#   macos    the installation from source on a Mac: packaging/install.sh under /bin/bash 3.2,
+#            the LaunchAgent running `cld daemon`, a second install (restart), then uninstall.sh
+# Version tags run release.yml instead, which publishes the archives build.yml makes.
 name: CI
 
 on:
   push:
+    branches: ["**"]
   pull_request:
   workflow_dispatch:
 
@@ -59,60 +63,9 @@ jobs:
       - name: Plugin shell scripts
         run: sh integration/dev/test-scripts.sh "$RUNNER_TEMP/scripts"
 
-  app:
+  build:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
-    name: app (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v7
-      - name: Qt (Linux)
-        if: runner.os == 'Linux'
-        uses: jurplel/install-qt-action@v4
-        with:
-          version: "6.12.*"
-          cache: true
-      - name: Qt, Ninja (macOS)
-        if: runner.os == 'macOS'
-        run: brew install qtbase qtdeclarative ninja
-      - name: Ninja (Linux)
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y ninja-build libxkbcommon-dev
-      - name: Build
-        shell: bash
-        run: |
-          extra=()
-          if [[ $RUNNER_OS == macOS ]]; then extra+=("-DCMAKE_PREFIX_PATH=$(brew --prefix)"); fi
-          cmake -S app -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "${extra[@]}"
-          cmake --build build
-      - name: Screenshots of the demo fixtures
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ $RUNNER_OS == macOS ]]; then
-            app=build/cld-help.app/Contents/MacOS/cld-help
-            test -f build/cld-help.app/Contents/Info.plist
-            plutil -p build/cld-help.app/Contents/Info.plist
-          else
-            app=build/cld-help
-            export QT_QPA_PLATFORM=offscreen
-          fi
-          mkdir -p shots
-          for page in overview week history stats plan settings; do
-            "$app" --fixture fixtures/on_track --screenshot "shots/$page.png" --page "$page" --size 1280x800
-          done
-          "$app" --fixture fixtures/will_hit --screenshot shots/will_hit-light.png --page overview --theme light --size 600x950
-          "$app" --fixture fixtures/on_track --tray-icon shots/tray-icon.png
-          ls -l shots
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: screenshots-${{ runner.os }}
-          path: shots/
-          if-no-files-found: ignore
+    uses: ./.github/workflows/build.yml
 
   macos-install:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository

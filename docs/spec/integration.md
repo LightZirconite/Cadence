@@ -69,11 +69,33 @@ Provide a folder marketplace so that `claude plugin marketplace add <dir>` follo
   configuration file next to it. It must touch nothing outside that manifest and must keep
   `~/.local/bin/__pycache__` (other tools use it).
 
-## 3. README.md (project root, French)
+## 3. README.md, INSTALL.md (project root, English)
 
-Short: what the app does, how to install and uninstall, the commands (`cld status`, `/quota`),
-where the data lives, what is collected and what never is, how the forecast works in a few lines,
-how to declare holidays, troubleshooting (`cld doctor`).
+- `README.md`, very short: the screenshot, a prompt to paste into an AI agent (it points to
+  `INSTALL.md` and asks the agent to answer in the user's language), what Cadence does, the
+  privacy line, and the one-line installer last.
+- `INSTALL.md`, written for agents: checks before installing, the install command and its
+  options, what goes where, a verification list (service, `cld doctor`, automatic updates, app,
+  plugin), the report to give the user, usage, updates, uninstall, build from source,
+  troubleshooting, data locations.
+
+## 4. Releases and updates
+
+- `install.sh` (root): installs the latest GitHub release for the current user (prebuilt for
+  Linux x86_64 and macOS, from source elsewhere or with `--from-source`), verifying the archive
+  against `SHA256SUMS`, then runs the archive's `packaging/install.sh --prebuilt`. Installed as
+  `~/.local/share/cld-help/update.sh`, it also does the updates (`--update`, `--check`, `--auto`).
+- `packaging/install.sh` records the installation in `~/.config/cld-help/install.conf`
+  (`CHANNEL` release, source or dev, version, options) and, except for a working copy (dev),
+  schedules the daily check: `cld-help-update.timer` (systemd) or the
+  `io.github.lightzirconite.cld-help.update` LaunchAgent. The check writes
+  `~/.local/state/cld-help/update.state`, which `cld doctor` reports ("Mises à jour
+  automatiques"). `cld update` runs it by hand.
+- `packaging/bundle.sh` makes the archives (`cadence-<version>-linux-x86_64.tar.gz`, with Qt
+  next to the app; `cadence-<version>-macos-universal.tar.gz`, macdeployqt and an ad hoc
+  signature). `.github/workflows/build.yml` builds and tests them for CI and for
+  `release.yml`, which publishes them on a `v*` tag; `tools/test-release.sh` is the end-to-end
+  test (install, scheduled update, bad checksum, uninstall).
 
 ## Acceptance
 

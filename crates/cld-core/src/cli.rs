@@ -80,6 +80,18 @@ pub enum Cmd {
     },
     /// Start the Cadence window (detached).
     OpenApp,
+    /// Install the latest release from GitHub when it is newer than this one.
+    Update {
+        /// Only compare the installed and the latest version.
+        #[arg(long)]
+        check: bool,
+        /// Turn the daily automatic update back on.
+        #[arg(long, conflicts_with_all = ["check", "disable_auto"])]
+        enable_auto: bool,
+        /// Turn the daily automatic update off (`cld update` keeps working).
+        #[arg(long, conflicts_with = "check")]
+        disable_auto: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -479,6 +491,8 @@ pub fn doctor(paths: &Paths) -> Result<Doctor> {
         },
     );
     add("hook", true, "Informer Claude du quota", if cfg.inform_claude { "activé (hook SessionStart)".into() } else { "désactivé".into() }, "");
+    let up = crate::update::status(paths, now);
+    add("updates", up.ok, "Mises à jour automatiques", up.detail, &up.fix);
     Ok(Doctor { checks })
 }
 

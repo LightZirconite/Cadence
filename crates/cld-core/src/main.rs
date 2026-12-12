@@ -63,6 +63,11 @@ fn main() {
                 Cmd::Debug { what: DebugCmd::EngineInput } => cli::debug_engine_input(&p),
                 Cmd::Export { format, out } => cli::export(&p, &format, &out),
                 Cmd::OpenApp => cli::open_app(),
+                Cmd::Update { check, enable_auto, disable_auto } => cld_core::update::run(check, enable_auto, disable_auto).map(|code| {
+                    if code != 0 {
+                        std::process::exit(code);
+                    }
+                }),
                 Cmd::Api { .. } | Cmd::IngestUsage | Cmd::Hook { .. } => Ok(()),
             };
             match r {

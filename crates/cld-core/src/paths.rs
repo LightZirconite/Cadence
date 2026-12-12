@@ -22,6 +22,16 @@ fn xdg(var: &str, fallback: &str) -> PathBuf {
     }
 }
 
+/// `$XDG_DATA_HOME` (`~/.local/share`), where packaging/install.sh puts the program files.
+pub fn xdg_data_home() -> PathBuf {
+    xdg("XDG_DATA_HOME", ".local/share")
+}
+
+/// `$XDG_CONFIG_HOME` (`~/.config`).
+pub fn xdg_config_home() -> PathBuf {
+    xdg("XDG_CONFIG_HOME", ".config")
+}
+
 fn over(var: &str) -> Option<PathBuf> {
     std::env::var_os(var).filter(|v| !v.is_empty()).map(PathBuf::from)
 }

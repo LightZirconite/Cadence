@@ -1,5 +1,6 @@
 /target
 /app/build
+/dist
 *.swp
 __pycache__/
 

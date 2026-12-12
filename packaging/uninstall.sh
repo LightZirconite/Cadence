@@ -2,6 +2,7 @@
 # Désinstallation de Cadence (cld-help) : l'inverse de install.sh.
 #
 #   packaging/uninstall.sh [--dry-run] [--purge] [--yes] [--no-plugin]
+#   ~/.local/share/cld-help/uninstall.sh …   (la copie que l'installation laisse, mêmes options)
 #
 # Par défaut la base de données, la configuration et l'état sont conservés.
 #   --purge       supprime aussi la base (~/.local/share/cld-help), l'état et la configuration.
@@ -9,6 +10,8 @@
 #   --yes         ne demande pas de confirmation pour --purge
 #   --no-plugin   ne touche pas au plugin Claude
 #
+# Retire aussi la vérification quotidienne des mises à jour, l'application précompilée
+# (~/.local/share/cld-help/app), le clone des sources (src, build) et install.conf.
 # Sur macOS, retire aussi les agents launchd (~/Library/LaunchAgents/io.github.lightzirconite.*)
 # et ~/Applications/Cadence.app. CLD_HELP_OS=Darwin force cette branche (essai avec --dry-run).
 set -euo pipefail
@@ -21,7 +24,7 @@ for arg in "$@"; do
     --yes) YES=1 ;;
     --no-plugin) PLUGIN=0 ;;
     -h | --help)
-      sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+      awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "${BASH_SOURCE[0]}"
       exit 0
       ;;
     *)
@@ -49,6 +52,7 @@ APP_BUNDLE="$HOME/Applications/Cadence.app"
 LAUNCH_AGENTS="$HOME/Library/LaunchAgents"
 AGENT_LABEL="io.github.lightzirconite.cld-help"
 TRAY_LABEL="$AGENT_LABEL.tray"
+UPDATE_LABEL="$AGENT_LABEL.update"
 
 info() { printf '\033[1m==>\033[0m %s\n' "$*"; }
 note() { printf '    %s\n' "$*"; }
@@ -95,13 +99,16 @@ if ((MACOS)); then
   info "Agents launchd utilisateur (service et démarrage automatique)"
   if ((DRY)) || have launchctl; then
     uid=$(id -u)
-    # bootout stops the job; it fails when the agent is not loaded, which is fine.
-    run launchctl bootout "gui/$uid/$AGENT_LABEL" 2>/dev/null || note "agent $AGENT_LABEL non chargé"
-    run launchctl bootout "gui/$uid/$TRAY_LABEL" 2>/dev/null || note "agent $TRAY_LABEL non chargé"
+    # bootout stops the job; it fails when the agent is not loaded, which is fine. Only agents
+    # installed under this HOME: launchctl talks to the session whatever HOME says.
+    for label in "$AGENT_LABEL" "$TRAY_LABEL" "$UPDATE_LABEL"; do
+      [[ -e $LAUNCH_AGENTS/$label.plist ]] || continue
+      run launchctl bootout "gui/$uid/$label" 2>/dev/null || note "agent $label non chargé"
+    done
   else
     note "launchctl absent"
   fi
-  remove "$LAUNCH_AGENTS/$AGENT_LABEL.plist" "$LAUNCH_AGENTS/$TRAY_LABEL.plist"
+  remove "$LAUNCH_AGENTS/$AGENT_LABEL.plist" "$LAUNCH_AGENTS/$TRAY_LABEL.plist" "$LAUNCH_AGENTS/$UPDATE_LABEL.plist"
 
   # 2. Application
   info "Application"
@@ -109,13 +116,23 @@ if ((MACOS)); then
 else
   # 1. Service
   info "Service systemd utilisateur"
-  if have systemctl; then
-    run systemctl --user disable --now cld-help.service || note "service non actif"
-  else
+  # Only units installed under this configuration directory: systemctl talks to the session's
+  # systemd whatever HOME says, so an installation elsewhere (or --no-service) leaves it alone.
+  UNITS="$CONFIG_HOME/systemd/user"
+  had_units=0
+  if [[ -e $UNITS/cld-help.service || -e $UNITS/cld-help-update.timer ]]; then had_units=1; fi
+  if ((had_units)) && have systemctl; then
+    if [[ -e $UNITS/cld-help.service ]]; then
+      run systemctl --user disable --now cld-help.service || note "service non actif"
+    fi
+    if [[ -e $UNITS/cld-help-update.timer ]]; then
+      run systemctl --user disable --now cld-help-update.timer || note "minuteur des mises à jour non actif"
+    fi
+  elif ((had_units)); then
     note "systemctl absent"
   fi
-  remove "$CONFIG_HOME/systemd/user/cld-help.service"
-  if have systemctl; then run systemctl --user daemon-reload || true; fi
+  remove "$UNITS/cld-help.service" "$UNITS/cld-help-update.timer" "$UNITS/cld-help-update.service"
+  if ((had_units)) && have systemctl; then run systemctl --user daemon-reload || true; fi
 
   # 2. Autostart, lanceur, icônes
   info "Démarrage automatique, lanceur et icônes"
@@ -145,9 +162,10 @@ else
   info "Plugin ignoré (--no-plugin)"
 fi
 
-# 4. Binaires
-info "Binaires"
-remove "$BIN_DIR/cld" "$BIN_DIR/cld-help"
+# 4. Binaires, application précompilée, sources, programme de mise à jour
+info "Binaires et programmes"
+remove "$BIN_DIR/cld" "$BIN_DIR/cld-help" "$APP_DATA/app" "$APP_DATA/src" "$APP_DATA/build" \
+  "$APP_DATA/update.sh" "$APP_DATA/uninstall.sh" "$CONFIG_HOME/cld-help/install.conf"
 
 # 5. Données
 if ((PURGE)); then

@@ -1,0 +1,13 @@
+# Cadence: once a day (and 15 minutes after boot), run cld-help-update.service. The script itself
+# skips a run when the last check is less than 12 hours old.
+[Unit]
+Description=Cadence: daily update check
+
+[Timer]
+OnBootSec=15min
+OnCalendar=daily
+RandomizedDelaySec=2h
+Persistent=true
+
+[Install]
+WantedBy=timers.target
