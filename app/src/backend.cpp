@@ -10,6 +10,9 @@
 #include <QProcess>
 #include <QQmlEngine>
 #include <QStandardPaths>
+#ifdef Q_OS_MACOS
+#include <unistd.h>
+#endif
 
 Backend *Backend::s_instance = nullptr;
 
@@ -620,11 +623,24 @@ void Backend::startCollector()
         emit toast(QStringLiteral("Mode démonstration : le collecteur n'est pas démarré."));
         return;
     }
+#ifdef Q_OS_MACOS
+    // LaunchAgent written by packaging/install.sh: start it, or load it first when it was
+    // unloaded (launchctl bootout, or a login without it).
+    const QString label = QStringLiteral("io.github.lightzirconite.cld-help");
+    const QString domain = QStringLiteral("gui/%1").arg(getuid());
+    const QString plist = QDir::homePath() + QStringLiteral("/Library/LaunchAgents/") + label + QStringLiteral(".plist");
+    const QString script = QStringLiteral("launchctl kickstart \"$1/$2\" 2>/dev/null || launchctl bootstrap \"$1\" \"$3\"");
+    const bool ok = QProcess::startDetached(QStringLiteral("/bin/sh"),
+                                            {QStringLiteral("-c"), script, QStringLiteral("sh"), domain, label, plist});
+    const QString tool = QStringLiteral("launchctl");
+#else
     const bool ok = QProcess::startDetached(QStringLiteral("systemctl"),
                                             {QStringLiteral("--user"), QStringLiteral("start"),
                                              QStringLiteral("cld-help.service")});
+    const QString tool = QStringLiteral("systemctl");
+#endif
     emit toast(ok ? QStringLiteral("Démarrage du collecteur…")
-                  : QStringLiteral("Impossible de lancer systemctl."));
+                  : QStringLiteral("Impossible de lancer %1.").arg(tool));
     QTimer::singleShot(4000, this, &Backend::refresh);
 }
 

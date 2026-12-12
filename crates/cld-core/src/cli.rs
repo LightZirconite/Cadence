@@ -29,7 +29,7 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Cmd {
-    /// Collector daemon (systemd user service).
+    /// Collector daemon (systemd user service on Linux, LaunchAgent on macOS).
     Daemon {
         /// Stop after N cycles (diagnostics).
         #[arg(long)]
@@ -390,7 +390,7 @@ pub fn doctor(paths: &Paths) -> Result<Doctor> {
         running,
         "Collecteur",
         if running { format!("actif, dernier cycle {}", age(last_cycle)) } else { format!("arrêté (dernier cycle {})", age(last_cycle)) },
-        "systemctl --user enable --now cld-help",
+        &crate::platform::service_enable_hint(),
     );
     let prog: InitialImport = db::kv_json(conn, "import.progress").unwrap_or_default();
     let done = pipeline::initial_import_done(conn);
@@ -466,13 +466,17 @@ pub fn doctor(paths: &Paths) -> Result<Doctor> {
     );
     let last_q: i64 = conn.query_row("SELECT COALESCE(MAX(ts), 0) FROM quota_sample", [], |r| r.get(0))?;
     add("freshness", now - last_q < 3 * 3600, "Fraîcheur des relevés", format!("dernier relevé de quota {}", age(last_q)), "Ouvrir Claude Desktop ou une session Claude avec le module.");
-    let has_ns = std::env::var_os("PATH").map(|p| std::env::split_paths(&p).any(|d| d.join("notify-send").exists() || d.join("busctl").exists())).unwrap_or(false);
+    let (has_ns, notifier) = crate::notify::notifier();
     add(
         "notifications",
         has_ns,
         "Notifications",
-        format!("{} · envoi {}", if has_ns { "notify-send/busctl disponible" } else { "notify-send introuvable" }, if cfg.desktop_notifications_enabled() { "activé" } else { "désactivé" }),
-        "Installer libnotify (notify-send).",
+        format!("{notifier} {} · envoi {}", if has_ns { "disponible" } else { "introuvable" }, if cfg.desktop_notifications_enabled() { "activé" } else { "désactivé" }),
+        if cfg!(target_os = "macos") {
+            "osascript fait partie de macOS ; autoriser les notifications de « Éditeur de script » dans Réglages Système > Notifications."
+        } else {
+            "Installer libnotify (notify-send)."
+        },
     );
     add("hook", true, "Informer Claude du quota", if cfg.inform_claude { "activé (hook SessionStart)".into() } else { "désactivé".into() }, "");
     Ok(Doctor { checks })
@@ -764,6 +768,11 @@ pub fn open_app() -> Result<()> {
         }
     }
     candidates.push(crate::paths::home().join(".local/bin/cld-help"));
+    if cfg!(target_os = "macos") {
+        // The bundle installed by packaging/install.sh, or one dropped into /Applications.
+        candidates.push(crate::paths::home().join("Applications/Cadence.app/Contents/MacOS/cld-help"));
+        candidates.push(PathBuf::from("/Applications/Cadence.app/Contents/MacOS/cld-help"));
+    }
     if let Some(p) = std::env::var_os("PATH") {
         candidates.extend(std::env::split_paths(&p).map(|d| d.join("cld-help")));
     }

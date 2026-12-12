@@ -108,13 +108,6 @@ fn make_watcher(tx: Sender<Msg>, projects: PathBuf, desktop: PathBuf) -> Option<
     Some(w)
 }
 
-pub fn rss_kb() -> u64 {
-    std::fs::read_to_string("/proc/self/status")
-        .ok()
-        .and_then(|s| s.lines().find(|l| l.starts_with("VmRSS:")).and_then(|l| l.split_whitespace().nth(1)?.parse().ok()))
-        .unwrap_or(0)
-}
-
 fn trim_heap() {
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     unsafe {
@@ -219,7 +212,7 @@ fn cycle(core: &mut Core, st: &mut State, pending: &mut BTreeSet<PathBuf>, resca
             rep.transcripts.lines,
             rep.transcripts.rows_changed,
             t0.elapsed().as_secs_f64(),
-            rss_kb()
+            crate::platform::rss_kb()
         );
     }
     Ok(())

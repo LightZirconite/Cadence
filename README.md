@@ -1,16 +1,16 @@
 # Cadence
 
-*Cadence tracks your Claude subscription quota on Linux and forecasts where the week will end
-(native Qt 6 app, background collector, Claude Code plugin). The interface is in French.*
+*Cadence tracks your Claude subscription quota on Linux and macOS and forecasts where the week
+will end (native Qt 6 app, background collector, Claude Code plugin). The interface is in French.*
 
 ![Cadence, écran « Aujourd'hui » (données de démonstration)](docs/screenshots/on_track-overview-dark-1280x800.png)
 
 Projet indépendant, sans lien avec Anthropic. Tout reste sur votre machine : aucun identifiant
 n'est lu, aucun point d'accès d'Anthropic n'est appelé (voir « Ce qui est collecté »).
 
-Cadence suit votre quota Claude et prévoit où la semaine va se terminer. Application Linux native
-(Qt 6 / KDE Plasma), service léger en arrière-plan, plugin pour Claude Code et pour l'onglet Code
-de Claude Desktop. Identifiant technique du projet : `cld-help`.
+Cadence suit votre quota Claude et prévoit où la semaine va se terminer. Application native pour
+Linux (Qt 6 / KDE Plasma) et macOS, service léger en arrière-plan, plugin pour Claude Code et pour
+l'onglet Code de Claude Desktop. Identifiant technique du projet : `cld-help`.
 
 Ce qu'il répond :
 
@@ -22,7 +22,8 @@ Ce qu'il répond :
 
 ## Installation
 
-Prérequis : Linux, Rust, CMake, Ninja, Qt 6, et la commande `claude` pour le plugin.
+Prérequis : Linux ou macOS, Rust, CMake, Ninja, Qt 6.8 ou plus, et la commande `claude` pour le
+plugin. Sur macOS : `brew install qtbase qtdeclarative cmake ninja` et Rust via <https://rustup.rs>.
 
 ```
 git clone https://github.com/LightZirconite/Cadence.git
@@ -38,6 +39,21 @@ le plugin Claude. Il importe ensuite l'historique et lance un premier calcul. Il
 risque. Options : `--skip-build`, `--no-plugin`, `--no-service`, `--no-autostart`.
 
 Dans Claude, tapez `/reload-plugins` (ou relancez la session) pour activer le plugin.
+
+### Sur macOS
+
+Le même script fait l'installation, toujours sans sudo :
+
+| Quoi | Où |
+|---|---|
+| Application | `~/Applications/Cadence.app` (Launchpad, Spotlight), et `~/.local/bin/cld-help` qui la lance |
+| Collecteur `cld daemon` | agent launchd `~/Library/LaunchAgents/io.github.lightzirconite.cld-help.plist` |
+| Icône de la barre des menus | agent `io.github.lightzirconite.cld-help.tray.plist`, actif à la prochaine ouverture de session |
+| `cld`, données, plugin | comme sous Linux (`~/.local/bin`, `~/.local/share/cld-help`, …) |
+
+L'historique de Claude Desktop est lu dans `~/Library/Application Support/Claude`. Les
+notifications passent par le Centre de notifications (`osascript`). Il faut donc autoriser les
+notifications de « Éditeur de script » dans Réglages Système > Notifications.
 
 ## Désinstallation
 
@@ -195,7 +211,8 @@ import initial en cours. Quelques cas courants :
   `cld-help@cadence`, puis `/reload-plugins`. Les mods sont une fonction expérimentale que
   Anthropic peut désactiver.
 - **Le service ne démarre pas** : `systemctl --user status cld-help` et
-  `journalctl --user -u cld-help -n 50`.
+  `journalctl --user -u cld-help -n 50`. Sur macOS : `launchctl print
+  gui/$(id -u)/io.github.lightzirconite.cld-help` et `~/.local/state/cld-help/launchd.err.log`.
 - **Compteur Fable « non mesuré »** : seul le module Claude peut le lire (carte d'usage de Claude).
   `cld doctor` dit depuis quand il manque et pourquoi ; en général `/reload-plugins` ou une nouvelle
   session suffit. Tant qu'il manque, Cadence ne conseille pas un mode Fable sur un compte utilisé
@@ -208,6 +225,9 @@ ingestion, service, API JSON), `app/` (application Qt/QML), `integration/` (plug
 `packaging/` (installation, service, lanceur, icônes), `fixtures/` (données de démonstration,
 synthétiques), `docs/` (spécifications ; les notes `docs/research/` auxquelles elles renvoient ont
 été prises sur la machine de l'auteur et ne sont pas publiées).
+
+La CI (`.github/workflows/ci.yml`) lance les tests sous Linux et macOS. Sur un Mac de GitHub, elle
+fait aussi une vraie installation, avec l'agent launchd, une réinstallation puis la désinstallation.
 
 ```
 cargo test --workspace                     # moteur et collecteur

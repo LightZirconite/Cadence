@@ -190,6 +190,42 @@ pub fn evaluate(conn: &Connection, cfg: &Config, now: i64, input: &EngineInput, 
     notes
 }
 
+/// Whether a desktop notifier is installed, and its name (for `cld doctor`).
+pub fn notifier() -> (bool, &'static str) {
+    if cfg!(target_os = "macos") {
+        (std::path::Path::new("/usr/bin/osascript").exists(), "osascript")
+    } else {
+        let found = std::env::var_os("PATH")
+            .map(|p| std::env::split_paths(&p).any(|d| d.join("notify-send").exists() || d.join("busctl").exists()))
+            .unwrap_or(false);
+        (found, "notify-send/busctl")
+    }
+}
+
+/// macOS: Notification Center through AppleScript. Title and body go through argv, never into
+/// the script source, so nothing needs quoting.
+#[cfg(target_os = "macos")]
+pub fn send_desktop(title: &str, body: &str) -> bool {
+    Command::new("/usr/bin/osascript")
+        .args([
+            "-e",
+            "on run argv",
+            "-e",
+            "display notification (item 2 of argv) with title \"Cadence\" subtitle (item 1 of argv)",
+            "-e",
+            "end run",
+            title,
+            body,
+        ])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
+}
+
+#[cfg(not(target_os = "macos"))]
 pub fn send_desktop(title: &str, body: &str) -> bool {
     let ok = Command::new("notify-send")
         .args(["-a", "Cadence", "-i", "cld-help", title, body])

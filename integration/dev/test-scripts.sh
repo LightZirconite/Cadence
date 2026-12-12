@@ -12,7 +12,7 @@ check() { if eval "$2"; then ok "$1"; else ko "$1"; fi; }
 
 cp "$here/fake-cld" "$tmp/path/cld"
 export FAKE_CLD_LOG="$tmp/log"; : > "$FAKE_CLD_LOG"
-clean() { env -i PATH="/usr/bin:/bin:$1" HOME="$tmp/home" FAKE_CLD_LOG="$FAKE_CLD_LOG" "${@:2}"; }
+clean() { p=$1; shift; env -i PATH="/usr/bin:/bin:$p" HOME="$tmp/home" FAKE_CLD_LOG="$FAKE_CLD_LOG" "$@"; }
 
 # 1. resolution order: CLD_BIN, ~/.local/bin/cld, PATH, nothing.
 out=$(clean "$tmp/path" sh "$scripts/cld.sh" status); check "cld.sh finds cld on PATH" '[ "$out" != "" ]'
@@ -22,7 +22,7 @@ printf '#!/bin/sh\necho from-env\n' > "$tmp/envcld"; chmod +x "$tmp/envcld"
 out=$(env -i PATH=/usr/bin:/bin HOME="$tmp/home" CLD_BIN="$tmp/envcld" sh "$scripts/cld.sh" status); check "CLD_BIN wins over ~/.local/bin" '[ "$out" = "from-env" ]'
 rm "$tmp/home/.local/bin/cld" "$tmp/path/cld"
 err=$(env -i PATH=/usr/bin:/bin HOME="$tmp/home" sh "$scripts/cld.sh" status 2>&1 >/dev/null); rc=$?
-check "missing cld: exit 127 and one line" '[ "$rc" = 127 ] && [ "$(printf "%s\n" "$err" | wc -l)" = 1 ]'
+check "missing cld: exit 127 and one line" '[ "$rc" = 127 ] && [ "$(printf "%s\n" "$err" | wc -l | tr -d " ")" = 1 ]'
 cp "$here/fake-cld" "$tmp/path/cld"
 
 # 2. arguments and stdin go through untouched.

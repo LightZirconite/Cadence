@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Cadence : collecte et prévision du quota Claude (cld daemon), agent launchd utilisateur.
+  Équivalent macOS de packaging/cld-help.service ; installé par packaging/install.sh dans
+  ~/Library/LaunchAgents/ après remplacement de @CLD@ et @STATE_DIR@.
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>io.github.lightzirconite.cld-help</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>@CLD@</string>
+		<string>daemon</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<!-- Relancé seulement s'il échoue (Restart=on-failure), au plus toutes les 10 s (RestartSec=10). -->
+	<key>KeepAlive</key>
+	<dict>
+		<key>SuccessfulExit</key>
+		<false/>
+	</dict>
+	<key>ThrottleInterval</key>
+	<integer>10</integer>
+	<!-- Basse priorité : le démon ne doit jamais se faire sentir (Nice=10, IOSchedulingClass=idle). -->
+	<key>ProcessType</key>
+	<string>Background</string>
+	<key>Nice</key>
+	<integer>10</integer>
+	<key>LowPriorityIO</key>
+	<true/>
+	<key>LowPriorityBackgroundIO</key>
+	<true/>
+	<!-- TimeoutStopSec=10 -->
+	<key>ExitTimeOut</key>
+	<integer>10</integer>
+	<!-- UMask=0077 (63 en décimal) -->
+	<key>Umask</key>
+	<integer>63</integer>
+	<key>StandardOutPath</key>
+	<string>/dev/null</string>
+	<key>StandardErrorPath</key>
+	<string>@STATE_DIR@/launchd.err.log</string>
+</dict>
+</plist>
