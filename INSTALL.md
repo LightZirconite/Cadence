@@ -54,7 +54,7 @@ echo "$XDG_SESSION_TYPE"                      # wayland or x11
 
 What the answers mean:
 
-- **Linux x86_64** or **macOS** (Apple silicon or Intel, macOS 13 or later): the installer
+- **Linux x86_64** or **macOS** (Apple silicon or Intel, macOS 14.4 or later): the installer
   downloads a prebuilt release. Qt is included; nothing else to install.
 - **Anything else** (Linux on ARM, for example): Cadence must be built from source (section 9).
   Tell the user and ask before going on.

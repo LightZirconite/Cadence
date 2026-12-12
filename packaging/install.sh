@@ -446,6 +446,43 @@ elif ((SERVICE)); then
   elif ((DRY)); then
     note "(si le service tournait déjà : systemctl --user restart cld-help.service)"
   fi
+  # Some systems refuse the unit's sandbox to the user's systemd (no user namespaces, as on
+  # Ubuntu 24.04 and later): the daemon then exits with 218/CAPABILITIES or 226/NAMESPACE at
+  # once. A drop-in turns off just those options; the seccomp filters stay (local sockets only).
+  dropin="$CONFIG_HOME/systemd/user/cld-help.service.d/no-namespaces.conf"
+  if ((DRY)); then
+    note "(si le système refuse le bac à sable du service : $dropin, puis redémarrage)"
+  elif [[ ! -e $dropin ]]; then
+    refused=0
+    for _ in 1 2 3 4 5 6; do
+      sleep 0.5
+      case "$(systemctl --user show cld-help.service -p ExecMainStatus --value 2>/dev/null)" in
+        218 | 226)
+          refused=1
+          break
+          ;;
+      esac
+    done
+    if ((refused)); then
+      warn "ce système refuse le bac à sable du service (espaces de noms utilisateur) : il est allégé"
+      put_text "$dropin" 644 <<'EOF'
+# Écrit par packaging/install.sh : ce système refuse au systemd de l'utilisateur le bac à sable de
+# cld-help.service (pas d'espaces de noms utilisateur, comme Ubuntu 24.04 et suivants). Le démon
+# garde ses filtres seccomp : sockets locaux uniquement, pas de nouveaux privilèges.
+[Service]
+PrivateDevices=no
+ProtectKernelLogs=no
+ProtectKernelTunables=no
+ProtectControlGroups=no
+ProtectSystem=no
+ProtectHome=no
+PrivateTmp=no
+ReadWritePaths=
+EOF
+      systemctl --user daemon-reload
+      systemctl --user restart cld-help.service
+    fi
+  fi
 else
   info "Service ignoré (--no-service)"
 fi

@@ -196,6 +196,6 @@ check "binaries, app, updater and data are gone" '[[ ! -e $BIN/cld && ! -e $BIN/
 if ((MACOS)); then
   check "the agents and the app are gone" '[[ ! -e $HOME/Library/LaunchAgents/$AGENT.update.plist && ! -e $HOME/Applications/Cadence.app ]] && ! launchctl print "gui/$(id -u)/$AGENT.update" >/dev/null 2>&1'
 else
-  check "the units are gone" '[[ ! -e $UNITS/cld-help-update.timer && ! -e $UNITS/cld-help.service ]]'
+  check "the units are gone" '[[ ! -e $UNITS/cld-help-update.timer && ! -e $UNITS/cld-help.service && ! -e $UNITS/cld-help.service.d ]]'
 fi
 printf '\nAll release checks passed (%s, %s -> %s).\n' "$PLATFORM" "$VER" "$VER2"

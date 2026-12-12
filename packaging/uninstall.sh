@@ -131,7 +131,7 @@ else
   elif ((had_units)); then
     note "systemctl absent"
   fi
-  remove "$UNITS/cld-help.service" "$UNITS/cld-help-update.timer" "$UNITS/cld-help-update.service"
+  remove "$UNITS/cld-help.service" "$UNITS/cld-help.service.d" "$UNITS/cld-help-update.timer" "$UNITS/cld-help-update.service"
   if ((had_units)) && have systemctl; then run systemctl --user daemon-reload || true; fi
 
   # 2. Autostart, lanceur, icônes
