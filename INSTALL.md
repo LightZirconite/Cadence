@@ -235,6 +235,7 @@ update itself. Tests: `cargo test --workspace`; the CI workflows are in `.github
 | no quota reading after a while | open Claude Desktop (it writes its usage history every 15 minutes) or a Claude Code session with the plugin |
 | `/quota` or the button missing in Claude | `claude plugin list` must show `cld-help@cadence`, then `/reload-plugins`; plugin UI features are experimental in Claude Code |
 | app does not start on Linux X11 | install `libxcb-cursor0` / `xcb-util-cursor` (step 4.5) |
+| Linux: `libEGL.so.1` or `libOpenGL.so.0` not found | the OpenGL libraries a desktop normally has: `libegl1 libopengl0` (Debian, Ubuntu), `libglvnd-egl libglvnd-opengl` (Fedora), `libglvnd` (Arch) |
 | macOS: "Cadence is damaged" or "unidentified developer" | `xattr -dr com.apple.quarantine ~/Applications/Cadence.app` (the app is not notarized; the installer already does this) |
 | macOS: no notifications | allow notifications for "Script Editor" in System Settings > Notifications |
 

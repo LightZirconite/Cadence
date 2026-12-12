@@ -71,12 +71,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.version.outputs.version }}
         run: |
+          set -euo pipefail
+          {
+            echo 'Install, or update an existing installation (Cadence also updates itself once a day):'
+            echo
+            echo '```sh'
+            echo 'curl -fsSL https://raw.githubusercontent.com/LightZirconite/Cadence/main/install.sh | bash'
+            echo '```'
+            echo
+            echo 'Or let your AI agent do it: see the [README](https://github.com/LightZirconite/Cadence#readme).'
+          } >notes.md
           gh release create "v$VERSION" dist/cadence-*.tar.gz dist/SHA256SUMS \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --title "Cadence $VERSION" --generate-notes \
-            --notes 'Install, or update an existing installation (it also updates itself once a day):
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/LightZirconite/Cadence/main/install.sh | bash
-```
-
-Or ask your AI agent: see the [README](https://github.com/LightZirconite/Cadence#readme).'
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "Cadence $VERSION" \
+            --notes-file notes.md --generate-notes

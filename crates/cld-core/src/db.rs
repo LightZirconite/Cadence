@@ -120,25 +120,50 @@ pub fn open_memory() -> Result<Connection> {
 
 fn setup(conn: &Connection) -> Result<()> {
     conn.busy_timeout(std::time::Duration::from_millis(5000))?;
-    conn.execute_batch(
-        "PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;
-         PRAGMA cache_size = -2048; PRAGMA temp_store = MEMORY;",
-    )?;
+    // Switching a new database to WAL takes an exclusive lock without going through the busy
+    // handler: two processes creating it at the same moment retry for a while.
+    let mut tries = 0;
+    loop {
+        match conn.execute_batch(
+            "PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;
+             PRAGMA cache_size = -2048; PRAGMA temp_store = MEMORY;",
+        ) {
+            Ok(()) => break,
+            Err(rusqlite::Error::SqliteFailure(e, _)) if e.code == rusqlite::ErrorCode::DatabaseBusy && tries < 100 => {
+                tries += 1;
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            Err(e) => return Err(e.into()),
+        }
+    }
     let v: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    if v < 1 {
-        conn.execute_batch(&format!("BEGIN; {SCHEMA_V1} PRAGMA user_version = 1; COMMIT;"))?;
+    if v < SCHEMA_VERSION {
+        migrate(conn)?;
     }
-    if v < 2 {
-        conn.execute_batch(&format!("BEGIN; {SCHEMA_V2} PRAGMA user_version = 2; COMMIT;"))?;
-    }
-    if v < 3 {
-        conn.execute_batch(&format!("BEGIN; {SCHEMA_V3} PRAGMA user_version = 3; COMMIT;"))?;
-    }
-    if v < 4 {
-        conn.execute_batch(&format!("BEGIN; {SCHEMA_V4} PRAGMA user_version = 4; COMMIT;"))?;
-    }
-    if v < 5 {
-        conn.execute_batch(&format!("BEGIN; {SCHEMA_V5} PRAGMA user_version = 5; COMMIT;"))?;
+    Ok(())
+}
+
+/// Brings the schema to SCHEMA_VERSION in one IMMEDIATE transaction: it takes the write lock
+/// first (waiting while another process migrates), then reads user_version again, so a step that
+/// another process finished meanwhile is never replayed. The daemon and `cld refresh` open a new
+/// database at the same moment right after an install.
+fn migrate(conn: &Connection) -> Result<()> {
+    conn.execute_batch("BEGIN IMMEDIATE")?;
+    let steps = || -> Result<()> {
+        let v: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+        for (n, sql) in [(1, SCHEMA_V1), (2, SCHEMA_V2), (3, SCHEMA_V3), (4, SCHEMA_V4), (5, SCHEMA_V5)] {
+            if v < n {
+                conn.execute_batch(&format!("{sql} PRAGMA user_version = {n};"))?;
+            }
+        }
+        Ok(())
+    };
+    match steps() {
+        Ok(()) => conn.execute_batch("COMMIT")?,
+        Err(e) => {
+            let _ = conn.execute_batch("ROLLBACK");
+            return Err(e);
+        }
     }
     Ok(())
 }
@@ -245,6 +270,37 @@ pub fn db_bytes(path: &Path) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The daemon and `cld refresh` open a new database at the same moment right after an
+    /// install. A process that read user_version before the other one migrated must not migrate
+    /// again: replaying version 1 set user_version back to 1, and every later open then failed on
+    /// "duplicate column name: extra".
+    #[test]
+    fn concurrent_first_opens_migrate_once() {
+        for round in 0..20 {
+            let dir = std::env::temp_dir().join(format!("cld-db-race-{}-{round}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            let path = dir.join("cld.db");
+            let start = std::sync::Arc::new(std::sync::Barrier::new(6));
+            let threads: Vec<_> = (0..6)
+                .map(|_| {
+                    let (path, start) = (path.clone(), start.clone());
+                    std::thread::spawn(move || {
+                        start.wait();
+                        open(&path).map(|_| ()).map_err(|e| format!("{e:#}"))
+                    })
+                })
+                .collect();
+            for t in threads {
+                t.join().unwrap().unwrap_or_else(|e| panic!("round {round}: {e}"));
+            }
+            let c = open(&path).unwrap_or_else(|e| panic!("round {round}, reopen: {e:#}"));
+            let v: i64 = c.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+            assert_eq!(v, SCHEMA_VERSION, "round {round}");
+            drop(c);
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+    }
 
     #[test]
     fn migrate_v1_to_v2_keeps_rows_and_forces_reread() {

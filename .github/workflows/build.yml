@@ -64,6 +64,8 @@ jobs:
         with:
           name: cadence-linux-x86_64
           path: dist
+      - name: The OpenGL and EGL libraries every desktop has (the runner image lacks them)
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libopengl0
       - name: The app runs from the archive, without Qt on the machine
         run: |
           set -euo pipefail
@@ -148,8 +150,11 @@ jobs:
           tar -xzf dist/cadence-*-macos-universal.tar.gz -C "$RUNNER_TEMP"
           bundle=$(echo "$RUNNER_TEMP"/cadence-*/cld-help.app)
           app="$bundle/Contents/MacOS/cld-help"
-          lipo -archs "$app" "$RUNNER_TEMP"/cadence-*/bin/cld
+          lipo -archs "$app"
+          lipo -archs "$RUNNER_TEMP"/cadence-*/bin/cld
           otool -L "$app"
+          # The oldest macOS the app runs on (minos).
+          otool -l "$app" | grep -A4 LC_BUILD_VERSION | grep -E "minos|platform" | head -4
           codesign --verify --deep --strict "$bundle"
           mkdir -p shots
           for page in overview week history stats plan settings; do
