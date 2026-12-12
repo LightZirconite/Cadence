@@ -115,6 +115,11 @@ if ((SERVICE)); then
     check "the update agent is loaded" 'launchctl print "gui/$(id -u)/$AGENT.update" >/dev/null'
   else
     check "the update timer is enabled" 'systemctl --user is-enabled --quiet cld-help-update.timer'
+    for _ in $(seq 1 20); do systemctl --user is-active --quiet cld-help.service && break; sleep 1; done
+    if ! systemctl --user is-active --quiet cld-help.service; then
+      systemctl --user status cld-help.service --no-pager || true
+      journalctl --user -u cld-help -n 40 --no-pager || true
+    fi
     check "the collector runs" 'systemctl --user is-active --quiet cld-help.service'
     systemctl --user list-timers cld-help-update.timer --no-pager
   fi

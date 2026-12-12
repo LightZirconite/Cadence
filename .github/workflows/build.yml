@@ -98,6 +98,13 @@ jobs:
           echo "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus" >>"$GITHUB_ENV"
       - name: Install, automatic update, uninstall
         run: tools/test-release.sh dist/cadence-*-linux-x86_64.tar.gz
+      - name: The collector service, if something failed
+        if: failure()
+        run: |
+          systemctl --user status cld-help.service --no-pager || true
+          journalctl --user -u cld-help -n 60 --no-pager || true
+          sysctl kernel.apparmor_restrict_unprivileged_userns kernel.unprivileged_userns_clone || true
+          systemctl --version | head -1
 
   macos:
     name: build (macOS universal)
@@ -124,7 +131,12 @@ jobs:
           lipo -archs out/cld
       - name: App (arm64 + x86_64)
         run: |
-          cmake -S app -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
+          set -euo pipefail
+          # The oldest macOS Qt itself supports, not the runner's (CMake would target its SDK).
+          minos=$(otool -l "$QT_ROOT_DIR/lib/QtCore.framework/QtCore" | awk '/LC_BUILD_VERSION/ { f = 1 } f && /minos/ { print $2; exit }')
+          echo "deployment target: macOS $minos"
+          cmake -S app -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" \
+            "-DCMAKE_OSX_DEPLOYMENT_TARGET=$minos"
           cmake --build build
       - name: Archive
         run: packaging/bundle.sh --cld out/cld --app build/cld-help.app --out dist ${VERSION:+--version "$VERSION"}
@@ -153,8 +165,10 @@ jobs:
           lipo -archs "$app"
           lipo -archs "$RUNNER_TEMP"/cadence-*/bin/cld
           otool -L "$app"
-          # The oldest macOS the app runs on (minos).
-          otool -l "$app" | grep -A4 LC_BUILD_VERSION | grep -E "minos|platform" | head -4
+          # The oldest macOS the app and its Qt run on (minos).
+          for f in "$app" "$bundle/Contents/Frameworks/QtCore.framework/QtCore"; do
+            echo "$(basename "$f"): macOS $(otool -l "$f" | awk '/LC_BUILD_VERSION/ { f = 1 } f && /minos/ { print $2; exit }')"
+          done
           codesign --verify --deep --strict "$bundle"
           mkdir -p shots
           for page in overview week history stats plan settings; do
