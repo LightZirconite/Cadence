@@ -38,7 +38,7 @@ pub struct Config {
     pub notify: NotifyCfg,
     /// Default `~/.claude`.
     pub claude_dir: String,
-    /// Default `~/.config/Claude`.
+    /// Default `~/.config/Claude` (Linux), `~/Library/Application Support/Claude` (macOS).
     pub claude_desktop_dir: String,
     /// Default `~/.claude.json`.
     pub claude_json: String,
@@ -249,7 +249,7 @@ impl Config {
         self.claude_dir().join("projects")
     }
     pub fn desktop_dir(&self) -> PathBuf {
-        expand(&self.claude_desktop_dir, home().join(".config/Claude"))
+        expand(&self.claude_desktop_dir, crate::platform::claude_desktop_dir())
     }
     pub fn claude_json(&self) -> PathBuf {
         expand(&self.claude_json, home().join(".claude.json"))

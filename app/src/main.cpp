@@ -32,6 +32,11 @@
 #include <cmath>
 #include <unistd.h>
 #include <cstdio>
+#ifdef Q_OS_MACOS
+#include <QDateTime>
+#include <sys/sysctl.h>
+#include <sys/types.h>
+#endif
 
 namespace {
 
@@ -42,8 +47,9 @@ struct Endpoint
 };
 
 /// Single-instance socket. A file in the runtime (or, during development, the state) directory;
-/// when that path is too long for a Unix socket (108 bytes), a Linux abstract-namespace name
-/// derived from the directory instead, so nothing is written anywhere.
+/// when that path is too long for a Unix socket (108 bytes, 104 on macOS), a name derived from
+/// the directory instead: in the Linux abstract namespace, so nothing is written anywhere, or on
+/// macOS a socket file in the per-user temporary directory.
 Endpoint socketEndpoint()
 {
     QString dir = qEnvironmentVariable("CLD_HELP_STATE_DIR");
@@ -55,7 +61,12 @@ Endpoint socketEndpoint()
     if (path.toLocal8Bit().size() < 100)
         return {path, false};
     const QByteArray h = QCryptographicHash::hash(dir.toUtf8(), QCryptographicHash::Sha1).toHex().left(12);
-    return {QStringLiteral("cld-help-%1-%2").arg(getuid()).arg(QString::fromLatin1(h)), true};
+    const QString name = QStringLiteral("cld-help-%1-%2").arg(getuid()).arg(QString::fromLatin1(h));
+#ifdef Q_OS_LINUX
+    return {name, true};
+#else
+    return {QDir::tempPath() + QLatin1Char('/') + name + QStringLiteral(".sock"), false};
+#endif
 }
 
 /// Returns true when another instance answered (it has been asked to show its window).
@@ -74,9 +85,20 @@ bool forwardToRunningInstance(const Endpoint &ep)
     return true;
 }
 
-/// Milliseconds since this process was created (Linux /proc, 10 ms resolution), -1 if unknown.
+/// Milliseconds since this process was created (Linux /proc, 10 ms resolution; macOS sysctl),
+/// -1 if unknown.
 long long processAgeMs()
 {
+#ifdef Q_OS_MACOS
+    int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, static_cast<int>(getpid())};
+    struct kinfo_proc kp {};
+    size_t len = sizeof(kp);
+    if (sysctl(mib, 4, &kp, &len, nullptr, 0) != 0 || len == 0)
+        return -1;
+    const struct timeval start = kp.kp_proc.p_starttime;
+    return QDateTime::currentMSecsSinceEpoch()
+           - (static_cast<long long>(start.tv_sec) * 1000 + start.tv_usec / 1000);
+#else
     QFile stat(QStringLiteral("/proc/self/stat"));
     QFile up(QStringLiteral("/proc/uptime"));
     if (!stat.open(QIODevice::ReadOnly) || !up.open(QIODevice::ReadOnly))
@@ -89,6 +111,7 @@ long long processAgeMs()
     const double startS = f.at(19).toDouble() / static_cast<double>(sysconf(_SC_CLK_TCK));
     const double uptimeS = up.readAll().split(' ').value(0).toDouble();
     return std::llround((uptimeS - startS) * 1000.0);
+#endif
 }
 
 } // namespace
@@ -320,6 +343,17 @@ int main(int argc, char *argv[])
     Tray tray(win, &backend);
     backend.setTrayAvailable(tray.available());
     QApplication::setQuitOnLastWindowClosed(!tray.available());
+#ifdef Q_OS_MACOS
+    // The Dock icon, Spotlight or `open` only re-activate a running app (no second process, so the
+    // single-instance socket is not used): show the window when the app is activated while it is
+    // hidden in the menu bar. The first moments are ignored so that a `--tray` start stays hidden.
+    app.setWindowIcon(QIcon(Tray::ring(128, -1, QStringLiteral("info"))));
+    QObject::connect(&app, &QGuiApplication::applicationStateChanged, &tray,
+                     [&tray, win, &startClock](Qt::ApplicationState s) {
+                         if (s == Qt::ApplicationActive && !win->isVisible() && startClock.elapsed() > 1500)
+                             tray.showWindow();
+                     });
+#endif
 
     QObject::connect(win, &QWindow::visibleChanged, &backend, [&backend](bool v) { backend.setActive(v); });
     QObject::connect(&server, &QLocalServer::newConnection, &app, [&server, &tray] {

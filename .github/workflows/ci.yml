@@ -1,0 +1,193 @@
+# Tests on Linux and macOS (GitHub-hosted runners, free for a public repository).
+#
+#   rust     cargo test + a smoke run of `cld` and the plugin's shell scripts, Linux and macOS
+#   app      the Qt app: build, screenshots of the demo fixtures (uploaded as artifacts)
+#   macos    the real installation on a Mac: packaging/install.sh under /bin/bash 3.2, the
+#            LaunchAgent running `cld daemon`, a second install (restart), then uninstall.sh
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CLD_HELP_NO_NOTIFY: "1"
+
+jobs:
+  rust:
+    # Pull requests from this repository are already tested by their push.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    name: rust (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: cargo test
+        run: cargo test --workspace --locked
+      - name: cargo build --release
+        run: cargo build --release -p cld-core --locked
+      - name: Smoke run of cld (empty home)
+        shell: bash
+        run: |
+          set -euo pipefail
+          export HOME="$RUNNER_TEMP/home"
+          unset XDG_DATA_HOME XDG_STATE_HOME XDG_CONFIG_HOME
+          mkdir -p "$HOME"
+          cld=target/release/cld
+          "$cld" --version
+          "$cld" refresh || true
+          "$cld" status
+          "$cld" doctor
+          "$cld" api doctor | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["checks"], d'
+          # The daemon runs one cycle, sees itself as the running collector, and stops.
+          "$cld" daemon --cycles 1
+          grep -q "cycle 1" "$HOME/.local/state/cld-help/cld.log"
+      - name: Plugin shell scripts
+        run: sh integration/dev/test-scripts.sh "$RUNNER_TEMP/scripts"
+
+  app:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    name: app (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Qt (Linux)
+        if: runner.os == 'Linux'
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.*"
+          cache: true
+      - name: Qt, Ninja (macOS)
+        if: runner.os == 'macOS'
+        run: brew install qtbase qtdeclarative ninja
+      - name: Ninja (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ninja-build libxkbcommon-dev
+      - name: Build
+        shell: bash
+        run: |
+          extra=()
+          if [[ $RUNNER_OS == macOS ]]; then extra+=("-DCMAKE_PREFIX_PATH=$(brew --prefix)"); fi
+          cmake -S app -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "${extra[@]}"
+          cmake --build build
+      - name: Screenshots of the demo fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ $RUNNER_OS == macOS ]]; then
+            app=build/cld-help.app/Contents/MacOS/cld-help
+            test -f build/cld-help.app/Contents/Info.plist
+            plutil -p build/cld-help.app/Contents/Info.plist
+          else
+            app=build/cld-help
+            export QT_QPA_PLATFORM=offscreen
+          fi
+          mkdir -p shots
+          for page in overview week history stats plan settings; do
+            "$app" --fixture fixtures/on_track --screenshot "shots/$page.png" --page "$page" --size 1280x800
+          done
+          "$app" --fixture fixtures/will_hit --screenshot shots/will_hit-light.png --page overview --theme light --size 600x950
+          "$app" --fixture fixtures/on_track --tray-icon shots/tray-icon.png
+          ls -l shots
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots-${{ runner.os }}
+          path: shots/
+          if-no-files-found: ignore
+
+  macos-install:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    name: install (macOS)
+    runs-on: macos-latest
+    env:
+      LABEL: io.github.lightzirconite.cld-help
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Qt, Ninja
+        run: brew install qtbase qtdeclarative ninja
+      - name: Dry run
+        run: /bin/bash packaging/install.sh --dry-run --no-plugin
+      - name: Install (macOS /bin/bash 3.2)
+        run: /bin/bash packaging/install.sh --no-plugin
+      - name: Check the installation
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -x ~/.local/bin/cld
+          test -x ~/.local/bin/cld-help
+          test -x ~/Applications/Cadence.app/Contents/MacOS/cld-help
+          plutil -lint ~/Library/LaunchAgents/$LABEL.plist ~/Library/LaunchAgents/$LABEL.tray.plist
+          # The LaunchAgent runs the daemon, and `cld` recognises it (sysctl KERN_PROCARGS2).
+          for i in $(seq 1 30); do
+            launchctl print "gui/$(id -u)/$LABEL" | grep -q 'state = running' && break
+            sleep 1
+          done
+          launchctl print "gui/$(id -u)/$LABEL" | grep -E 'state|pid|program' | head
+          for i in $(seq 1 30); do
+            ~/.local/bin/cld api doctor | python3 -c 'import json,sys; d={c["id"]: c for c in json.load(sys.stdin)["checks"]}; sys.exit(0 if d["daemon"]["ok"] else 1)' && break
+            sleep 1
+          done
+          ~/.local/bin/cld doctor
+          ~/.local/bin/cld api doctor | python3 -c 'import json,sys; d={c["id"]: c for c in json.load(sys.stdin)["checks"]}; assert d["daemon"]["ok"], d["daemon"]'
+          ~/.local/bin/cld status
+          ~/.local/bin/cld refresh
+          cat ~/.local/state/cld-help/cld.log
+          test ! -s ~/.local/state/cld-help/launchd.err.log || { cat ~/.local/state/cld-help/launchd.err.log; exit 1; }
+      - name: Single instance and window through the wrapper
+        shell: bash
+        run: |
+          set -euo pipefail
+          ~/.local/bin/cld-help --hidden &
+          pid=$!
+          sleep 5
+          kill -0 "$pid"
+          # A second launch finds the first through the socket, asks it to show its window, exits 0.
+          ~/.local/bin/cld-help
+          kill "$pid"
+          wait "$pid" || true
+      - name: Reinstall (restarts the agent on the new binary)
+        shell: bash
+        run: |
+          set -euo pipefail
+          before=$(launchctl print "gui/$(id -u)/$LABEL" | awk '/^\tpid = /{print $3}')
+          /bin/bash packaging/install.sh --skip-build --no-plugin
+          for i in $(seq 1 30); do
+            after=$(launchctl print "gui/$(id -u)/$LABEL" | awk '/^\tpid = /{print $3}')
+            [[ -n $after && $after != "$before" ]] && break
+            sleep 1
+          done
+          echo "pid before $before, after $after"
+          [[ -n $after && $after != "$before" ]]
+      - name: Uninstall
+        shell: bash
+        run: |
+          set -euo pipefail
+          /bin/bash packaging/uninstall.sh --purge --yes --no-plugin
+          if launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1; then echo "agent still loaded"; exit 1; fi
+          test ! -e ~/Library/LaunchAgents/$LABEL.plist
+          test ! -e ~/Library/LaunchAgents/$LABEL.tray.plist
+          test ! -e ~/Applications/Cadence.app
+          test ! -e ~/.local/bin/cld
+          test ! -e ~/.local/bin/cld-help
+          test ! -e ~/.local/share/cld-help/cld.db

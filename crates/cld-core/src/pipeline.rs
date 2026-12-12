@@ -516,8 +516,7 @@ pub fn rates(core: &Core, out: Option<&EngineOutput>, primary: &str) -> Rates {
 
 pub fn daemon_pid(paths: &Paths) -> Option<i32> {
     let pid: i32 = std::fs::read_to_string(paths.pid()).ok()?.trim().parse().ok()?;
-    let cmd = std::fs::read(format!("/proc/{pid}/cmdline")).ok()?;
-    let args: Vec<&[u8]> = cmd.split(|b| *b == 0).collect();
+    let args = crate::platform::process_args(pid)?;
     // argv[0] is `cld` (or a renamed copy such as `cld-dev`), never the Qt app `cld-help`.
     let is_cld = args
         .first()
@@ -526,7 +525,7 @@ pub fn daemon_pid(paths: &Paths) -> Option<i32> {
             base.starts_with(b"cld") && base != b"cld-help"
         })
         .unwrap_or(false);
-    let is_daemon = args.iter().any(|a| *a == b"daemon");
+    let is_daemon = args.iter().any(|a| a == b"daemon");
     if is_cld && is_daemon {
         Some(pid)
     } else {
@@ -757,7 +756,7 @@ pub fn collector(core: &Core, now: i64, daemon_running: bool, engine_err: Option
         c.problems.push(p(
             "daemon_stopped",
             "Collecteur arrêté",
-            "Le service cld-help ne tourne pas : rien n'est mis à jour en arrière-plan. Lance « systemctl --user start cld-help ».".into(),
+            format!("Le service cld-help ne tourne pas : rien n'est mis à jour en arrière-plan. Lance « {} ».", crate::platform::service_start_hint()),
         ));
     }
     let live_last = c

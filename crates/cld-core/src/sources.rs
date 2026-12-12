@@ -134,7 +134,7 @@ fn forget(conn: &Connection, key: &str) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// S2: ~/.config/Claude/plan-usage-history.json
+// S2: <Claude Desktop dir>/plan-usage-history.json (~/.config/Claude, macOS ~/Library/Application Support/Claude)
 // ---------------------------------------------------------------------------------------------
 
 #[derive(Deserialize, Default)]

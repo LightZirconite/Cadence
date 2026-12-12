@@ -91,5 +91,19 @@ if(KF6WindowSystem_FOUND)
     target_compile_definitions(cld-help PRIVATE HAVE_KWINDOWSYSTEM=1)
 endif()
 
-install(TARGETS cld-help RUNTIME DESTINATION bin)
-install(FILES icons/cld-help.svg DESTINATION share/icons/hicolor/scalable/apps)
+if(APPLE)
+    # macOS: an app bundle, cld-help.app/Contents/MacOS/cld-help, shown as "Cadence"; it runs
+    # against the Qt it was built with (packaging/install.sh copies it to ~/Applications).
+    set_target_properties(cld-help PROPERTIES
+        MACOSX_BUNDLE TRUE
+        MACOSX_BUNDLE_BUNDLE_NAME "Cadence"
+        MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.lightzirconite.cld-help"
+        MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
+        MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
+        MACOSX_BUNDLE_COPYRIGHT "MIT License")
+endif()
+
+install(TARGETS cld-help RUNTIME DESTINATION bin BUNDLE DESTINATION .)
+if(NOT APPLE)
+    install(FILES icons/cld-help.svg DESTINATION share/icons/hicolor/scalable/apps)
+endif()

@@ -12,6 +12,7 @@ pub mod db;
 pub mod model;
 pub mod notify;
 pub mod pipeline;
+pub mod platform;
 pub mod report;
 pub mod sources;
 pub mod transcripts;

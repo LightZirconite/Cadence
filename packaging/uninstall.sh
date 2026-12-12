@@ -8,6 +8,9 @@
 #                 Les archives de l'ancien outil (archive/) sont toujours conservées.
 #   --yes         ne demande pas de confirmation pour --purge
 #   --no-plugin   ne touche pas au plugin Claude
+#
+# Sur macOS, retire aussi les agents launchd (~/Library/LaunchAgents/io.github.lightzirconite.*)
+# et ~/Applications/Cadence.app. CLD_HELP_OS=Darwin force cette branche (essai avec --dry-run).
 set -euo pipefail
 
 DRY=0 PURGE=0 YES=0 PLUGIN=1
@@ -18,7 +21,7 @@ for arg in "$@"; do
     --yes) YES=1 ;;
     --no-plugin) PLUGIN=0 ;;
     -h | --help)
-      sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+      sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *)
@@ -36,6 +39,16 @@ APP_DATA="$DATA_HOME/cld-help"
 PLUGIN_DIR="$APP_DATA/claude"
 MARKETPLACE="cadence"
 PLUGIN_ID="cld-help@$MARKETPLACE"
+
+# Darwin = macOS ; tout le reste suit le chemin Linux. CLD_HELP_OS sert de point d'essai : avec
+# CLD_HELP_OS=Darwin et --dry-run, la branche macOS se simule sous Linux.
+OS=${CLD_HELP_OS:-$(uname -s)}
+MACOS=0
+[[ $OS == Darwin ]] && MACOS=1
+APP_BUNDLE="$HOME/Applications/Cadence.app"
+LAUNCH_AGENTS="$HOME/Library/LaunchAgents"
+AGENT_LABEL="io.github.lightzirconite.cld-help"
+TRAY_LABEL="$AGENT_LABEL.tray"
 
 info() { printf '\033[1m==>\033[0m %s\n' "$*"; }
 note() { printf '    %s\n' "$*"; }
@@ -77,26 +90,44 @@ if ((PURGE && !DRY && !YES)); then
   }
 fi
 
-# 1. Service
-info "Service systemd utilisateur"
-if have systemctl; then
-  run systemctl --user disable --now cld-help.service || note "service non actif"
-else
-  note "systemctl absent"
-fi
-remove "$CONFIG_HOME/systemd/user/cld-help.service"
-if have systemctl; then run systemctl --user daemon-reload || true; fi
+if ((MACOS)); then
+  # 1. Agents launchd (service et icône), puis l'application
+  info "Agents launchd utilisateur (service et démarrage automatique)"
+  if ((DRY)) || have launchctl; then
+    uid=$(id -u)
+    # bootout stops the job; it fails when the agent is not loaded, which is fine.
+    run launchctl bootout "gui/$uid/$AGENT_LABEL" 2>/dev/null || note "agent $AGENT_LABEL non chargé"
+    run launchctl bootout "gui/$uid/$TRAY_LABEL" 2>/dev/null || note "agent $TRAY_LABEL non chargé"
+  else
+    note "launchctl absent"
+  fi
+  remove "$LAUNCH_AGENTS/$AGENT_LABEL.plist" "$LAUNCH_AGENTS/$TRAY_LABEL.plist"
 
-# 2. Autostart, lanceur, icônes
-info "Démarrage automatique, lanceur et icônes"
-remove "$CONFIG_HOME/autostart/cld-help.desktop" \
-  "$DATA_HOME/applications/cld-help.desktop" \
-  "$DATA_HOME/icons/hicolor/scalable/apps/cld-help.svg" \
-  "$DATA_HOME/icons/hicolor/symbolic/apps/cld-help-symbolic.svg"
-if ((!DRY)); then
-  have update-desktop-database && update-desktop-database "$DATA_HOME/applications" 2>/dev/null || true
-  have gtk-update-icon-cache && gtk-update-icon-cache -q -t "$DATA_HOME/icons/hicolor" 2>/dev/null || true
-  have kbuildsycoca6 && kbuildsycoca6 >/dev/null 2>&1 || true
+  # 2. Application
+  info "Application"
+  remove "$APP_BUNDLE"
+else
+  # 1. Service
+  info "Service systemd utilisateur"
+  if have systemctl; then
+    run systemctl --user disable --now cld-help.service || note "service non actif"
+  else
+    note "systemctl absent"
+  fi
+  remove "$CONFIG_HOME/systemd/user/cld-help.service"
+  if have systemctl; then run systemctl --user daemon-reload || true; fi
+
+  # 2. Autostart, lanceur, icônes
+  info "Démarrage automatique, lanceur et icônes"
+  remove "$CONFIG_HOME/autostart/cld-help.desktop" \
+    "$DATA_HOME/applications/cld-help.desktop" \
+    "$DATA_HOME/icons/hicolor/scalable/apps/cld-help.svg" \
+    "$DATA_HOME/icons/hicolor/symbolic/apps/cld-help-symbolic.svg"
+  if ((!DRY)); then
+    have update-desktop-database && update-desktop-database "$DATA_HOME/applications" 2>/dev/null || true
+    have gtk-update-icon-cache && gtk-update-icon-cache -q -t "$DATA_HOME/icons/hicolor" 2>/dev/null || true
+    have kbuildsycoca6 && kbuildsycoca6 >/dev/null 2>&1 || true
+  fi
 fi
 
 # 3. Plugin Claude (avant de supprimer son dossier)
