@@ -243,7 +243,7 @@ else
 fi
 if ((${#missing[@]})); then
   if ((MACOS)); then
-    note "Sur macOS : brew install qtbase qtdeclarative cmake ninja ; Rust (cargo) via https://rustup.rs"
+    note "Sur macOS : brew install qtbase qtdeclarative qttools cmake ninja ; Rust (cargo) via https://rustup.rs"
   fi
   if ((DRY)); then
     warn "outils absents : ${missing[*]} (l'installation réelle échouerait)"

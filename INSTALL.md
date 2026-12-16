@@ -265,14 +265,14 @@ plugin (`--no-plugin` leaves the plugin alone).
 For systems without a prebuilt release, or with `--from-source`: the installer clones the
 release tag into `~/.local/share/cld-help/src` and builds it (and rebuilds it at each update).
 Needed first: `git`, Rust (<https://rustup.rs>), CMake 3.24+, Ninja, Qt 6.8+ with the
-Qt Declarative (Quick, QuickControls2, QuickShapes) modules, and a C++20 compiler.
+Qt Declarative (Quick, QuickControls2, QuickShapes) and Qt Tools (translations) modules, and a C++20 compiler.
 
 | System | Packages |
 |---|---|
-| Debian 13+, Ubuntu 25.04+ | `sudo apt install build-essential cmake ninja-build qt6-base-dev qt6-declarative-dev libxkbcommon-dev` |
-| Fedora 41+ | `sudo dnf install gcc-c++ cmake ninja-build qt6-qtbase-devel qt6-qtdeclarative-devel libxkbcommon-devel` |
-| Arch | `sudo pacman -S --needed base-devel cmake ninja qt6-base qt6-declarative` |
-| macOS | `brew install qtbase qtdeclarative cmake ninja` |
+| Debian 13+, Ubuntu 25.04+ | `sudo apt install build-essential cmake ninja-build qt6-base-dev qt6-declarative-dev qt6-tools-dev qt6-l10n-tools libxkbcommon-dev` |
+| Fedora 41+ | `sudo dnf install gcc-c++ cmake ninja-build qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qttools-devel qt6-linguist libxkbcommon-devel` |
+| Arch | `sudo pacman -S --needed base-devel cmake ninja qt6-base qt6-declarative qt6-tools` |
+| macOS | `brew install qtbase qtdeclarative qttools cmake ninja` |
 
 Check that the distribution's Qt is 6.8 or later (`qmake6 -query QT_VERSION`); older ones cannot
 build Cadence. Ask the user before installing packages with `sudo`.

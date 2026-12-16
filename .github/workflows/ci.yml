@@ -78,7 +78,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Qt, Ninja
-        run: brew install qtbase qtdeclarative ninja
+        run: brew install qtbase qtdeclarative qttools ninja
       - name: Dry run
         run: /bin/bash packaging/install.sh --dry-run --no-plugin
       - name: Install (macOS /bin/bash 3.2)
