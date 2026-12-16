@@ -2,6 +2,7 @@
  "schema": 1,
  "generated_at": 1794859200,
  "app_version": "0.1.0",
+ "lang": "fr",
  "tz": "Europe/Paris",
  "account": {
   "plan_id": "ultra",

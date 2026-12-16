@@ -5,10 +5,12 @@ use std::io::Read;
 use clap::Parser;
 use cld_core::cli::{self, Cli, Cmd, DebugCmd, HookCmd};
 use cld_core::paths::{self, Paths};
+use cld_engine::{tr, trs};
 
 fn main() {
     let p = Paths::from_env();
     paths::init_log(&p);
+    cld_core::config::init_lang(&p);
     // Panics are logged, never printed on stdout (hooks and the API keep their output clean).
     std::panic::set_hook(Box::new(|info| {
         paths::log("PANIC", &info.to_string());
@@ -27,7 +29,7 @@ fn main() {
         Err(e) => {
             if is_api && !matches!(e.kind(), clap::error::ErrorKind::DisplayHelp | clap::error::ErrorKind::DisplayVersion) {
                 let msg = e.to_string();
-                let first = msg.lines().next().unwrap_or("arguments invalides").trim_start_matches("error: ");
+                let first = msg.lines().next().unwrap_or(trs!("arguments invalides", "invalid arguments")).trim_start_matches("error: ");
                 std::process::exit(cli::api_error("bad_args", first));
             }
             e.exit();
@@ -37,7 +39,7 @@ fn main() {
         Cmd::Api { method } => match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| cli::run_api(&p, method))) {
             Ok(Ok(())) => 0,
             Ok(Err(e)) => cli::api_error("failed", &format!("{e:#}")),
-            Err(_) => cli::api_error("internal", "erreur interne (voir le journal)"),
+            Err(_) => cli::api_error("internal", trs!("erreur interne (voir le journal)", "internal error (see the log)")),
         },
         Cmd::IngestUsage => {
             let _ = std::panic::catch_unwind(|| cli::ingest_usage(&p));
@@ -76,7 +78,7 @@ fn main() {
             match r {
                 Ok(()) => 0,
                 Err(e) => {
-                    eprintln!("cld : {e:#}");
+                    eprintln!("{}", tr!("cld : {e:#}", "cld: {e:#}"));
                     1
                 }
             }

@@ -1,4 +1,39 @@
-# Cadence pour Claude (plugin `cld-help`)
+# Cadence for Claude (plugin `cld-help`)
+
+*Version française plus bas.*
+
+Plugin for Claude Code and the "Code" mode of Claude Desktop that connects Claude to Cadence, the
+quota tracker (the `cld` program, see the project README).
+
+- **Feeding**: at every session start, every finished turn and every 5 minutes, the plugin sends
+  the quota gauges Claude already knows (`$.session.usage()` and, when the host exposes them, the
+  named windows such as "Weekly · Fable") to `cld ingest-usage`. Nothing is sent when nothing
+  changed. No credentials, no network call, no conversation text.
+- **`/quota`**: shows `cld report --format md`, without calling the model.
+- **Button in the hint line** under the input box: `▃▅█ 34% → 91%` (⚠ when the advice is
+  "danger"). It opens the pane.
+- **"Cadence" pane**: gauges and forecasts, advice, affordable modes, running sessions, the week's
+  curve, "Open Cadence" and "Refresh" buttons.
+- **`SessionStart` hook**: `cld hook session-start` adds one or two lines of context so that each
+  session knows where the quota stands.
+
+**Language**: every text follows Cadence's language (`CADENCE_LANG`, then the `lang` key of
+`config.toml`, then the system locale: French for a French locale, English otherwise). The plugin
+reads it from the `lang` field of the dashboard that `cld` writes.
+
+Requirement: `cld` in `~/.local/bin` (installed by `packaging/install.sh`) or in the `PATH`.
+Without it the plugin shows a single line of explanation, then stays silent.
+
+Installation (done by `packaging/install.sh`):
+
+```
+claude plugin marketplace add ~/.local/share/cld-help/claude
+claude plugin install cld-help@cadence --scope user
+```
+
+---
+
+# Version française
 
 Plugin de Claude Code et du mode « Code » de Claude Desktop qui relie Claude à Cadence, le suivi
 du quota (programme `cld`, voir le README du projet).
@@ -17,6 +52,9 @@ du quota (programme `cld`, voir le README du projet).
 
 Prérequis : `cld` dans `~/.local/bin` (installé par `packaging/install.sh`) ou dans le `PATH`.
 Sans lui, le plugin affiche une seule ligne d'explication puis reste silencieux.
+
+**Langue** : tous les textes suivent la langue de Cadence (`CADENCE_LANG`, puis la clé `lang` de
+`config.toml`, puis la langue du système : français si elle est française, anglais sinon).
 
 Installation (faite par `packaging/install.sh`) :
 

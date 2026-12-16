@@ -166,9 +166,17 @@ pub(crate) fn modes(m: &ModesIn) -> (ModesOutput, f64) {
     let mut out = ModesOutput { parallelism, ..Default::default() };
     if agg.is_empty() || !any_beta {
         out.note = if agg.is_empty() {
-            "Pas encore assez d'historique local pour estimer le coût des modes.".into()
+            trs!(
+                "Pas encore assez d'historique local pour estimer le coût des modes.",
+                "Not enough local history yet to estimate the cost of the modes."
+            )
+            .into()
         } else {
-            "Pas encore de taux tokens → points : le coût des modes est inconnu.".into()
+            trs!(
+                "Pas encore de taux tokens → points : le coût des modes est inconnu.",
+                "No tokens → points rate yet: the cost of the modes is unknown."
+            )
+            .into()
         };
         return (out, 0.0);
     }
@@ -335,11 +343,11 @@ pub(crate) fn modes(m: &ModesIn) -> (ModesOutput, f64) {
                 let (pl, fl) = (rows[pi].0.label.clone(), rows[fi].0.label.clone());
                 let fh = h - hp;
                 let text = if fh < 0.05 {
-                    format!("≈ {}{}h de {}", fmt_fr::amount(hp), fmt_fr::NBSP, pl)
+                    tr!("≈ {}{}h de {}", "≈ {}{}h of {}", fmt_fr::amount(hp), fmt_fr::NBSP, pl)
                 } else if hp < 0.05 {
-                    format!("≈ {}{}h de {}", fmt_fr::amount(fh), fmt_fr::NBSP, fl)
+                    tr!("≈ {}{}h de {}", "≈ {}{}h of {}", fmt_fr::amount(fh), fmt_fr::NBSP, fl)
                 } else {
-                    format!("≈ {}{}h de {}, puis {}", fmt_fr::amount(hp), fmt_fr::NBSP, pl, fl)
+                    tr!("≈ {}{}h de {}, puis {}", "≈ {}{}h of {}, then {}", fmt_fr::amount(hp), fmt_fr::NBSP, pl, fl)
                 };
                 out.mix = Some(ModeMix {
                     primary: rows[pi].0.mode.clone(),
@@ -352,8 +360,11 @@ pub(crate) fn modes(m: &ModesIn) -> (ModesOutput, f64) {
         }
     }
     out.rows = rows.into_iter().map(|r| r.0).collect();
-    out.note = "Heures de session possibles avec ce qui reste sur les compteurs, au rythme mesuré sur les 6 dernières semaines ; la consommation faite hors de cette machine n'est pas déduite."
-        .into();
+    out.note = trs!(
+        "Heures de session possibles avec ce qui reste sur les compteurs, au rythme mesuré sur les 6 dernières semaines ; la consommation faite hors de cette machine n'est pas déduite.",
+        "Session hours possible with what is left on the meters, at the pace measured over the last 6 weeks; usage made outside this machine is not deducted."
+    )
+    .into();
     (out, h)
 }
 

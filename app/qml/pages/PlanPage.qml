@@ -13,10 +13,10 @@ Page {
     readonly property real usdToEur: Backend.config.usd_to_eur || 0.92
     readonly property string vtone: ({ keep: "ok", downgrade: "opportunity", upgrade: "warn", extra_usage: "warn", insufficient_data: "info" })[plan.verdict] || "info"
 
-    title: "Abonnement"
-    subtitle: account.plan_label ? "Plan actuel : " + account.plan_label + " · " + Fmt.eur(account.price_eur) + " par mois" : ""
+    title: qsTr("Abonnement")
+    subtitle: account.plan_label ? qsTr("Plan actuel : %1 · %2 par mois").arg(account.plan_label).arg(Fmt.eur(account.price_eur)) : ""
 
-    EmptyState { visible: !Backend.hasData; icon: "plan"; title: Backend.loading ? "Chargement…" : "Pas encore de données" }
+    EmptyState { visible: !Backend.hasData; icon: "plan"; title: Backend.loading ? qsTr("Chargement…") : qsTr("Pas encore de données") }
 
     Card {
         visible: Backend.hasData
@@ -34,13 +34,13 @@ Page {
             ColumnLayout {
                 spacing: 4
                 Layout.fillWidth: true
-                Text { text: pg.plan.title || "Verdict"; color: Theme.text; font.pixelSize: 21; font.weight: Font.DemiBold; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                Text { text: pg.plan.title || qsTr("Verdict"); color: Theme.text; font.pixelSize: 21; font.weight: Font.DemiBold; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                 Flow {
                     spacing: 6
                     Layout.fillWidth: true
-                    Chip { text: "confiance " + (({ low: "faible", medium: "moyenne", high: "élevée" })[pg.plan.confidence] || "—"); tone: pg.plan.confidence === "low" ? "warn" : "" }
-                    Chip { text: (pg.plan.windows_used || 0) + " semaines analysées" }
-                    Chip { visible: (pg.plan.capped_windows || 0) > 0; text: pg.plan.capped_windows + " semaine" + (pg.plan.capped_windows > 1 ? "s" : "") + " bloquée" + (pg.plan.capped_windows > 1 ? "s" : ""); tone: "warn"; tip: "Semaines où tu as atteint la limite avant le reset." }
+                    Chip { text: qsTr("confiance %1").arg(({ low: qsTr("faible"), medium: qsTr("moyenne"), high: qsTr("élevée") })[pg.plan.confidence] || "—"); tone: pg.plan.confidence === "low" ? "warn" : "" }
+                    Chip { text: qsTr("%1 semaines analysées").arg(pg.plan.windows_used || 0) }
+                    Chip { visible: (pg.plan.capped_windows || 0) > 0; text: pg.plan.capped_windows > 1 ? qsTr("%1 semaines bloquées").arg(pg.plan.capped_windows) : qsTr("%1 semaine bloquée").arg(pg.plan.capped_windows); tone: "warn"; tip: qsTr("Semaines où tu as atteint la limite avant le reset.") }
                 }
             }
         }
@@ -76,16 +76,16 @@ Page {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 26   // same header height with or without a chip
                     Text { text: pc.p.label; color: Theme.text; font.pixelSize: 18; font.weight: Font.DemiBold; Layout.fillWidth: true }
-                    Chip { visible: pc.p.is_current; text: "ton plan"; tone: "info" }
-                    Chip { visible: pc.target && !pc.p.is_current; text: "suggéré"; tone: "opportunity" }
+                    Chip { visible: pc.p.is_current; text: qsTr("ton plan"); tone: "info" }
+                    Chip { visible: pc.target && !pc.p.is_current; text: qsTr("suggéré"); tone: "opportunity" }
                 }
                 Row {
                     spacing: 4
                     Text { text: Fmt.eur(pc.p.price_eur); color: Theme.text; font.pixelSize: 26; font.weight: Font.DemiBold; font.letterSpacing: -0.4 }
-                    Text { text: "/ mois"; color: Theme.text3; font.pixelSize: Theme.fsBody; anchors.baseline: parent.children[0].baseline }
+                    Text { text: qsTr("/ mois"); color: Theme.text3; font.pixelSize: Theme.fsBody; anchors.baseline: parent.children[0].baseline }
                 }
                 Text {
-                    text: pc.p.is_current ? "Référence" : ((pc.p.monthly_delta_eur < 0 ? "Économie de " + Fmt.eur(-pc.p.monthly_delta_eur) : "Surcoût de " + Fmt.eur(pc.p.monthly_delta_eur)) + " par mois")
+                    text: pc.p.is_current ? qsTr("Référence") : (pc.p.monthly_delta_eur < 0 ? qsTr("Économie de %1 par mois").arg(Fmt.eur(-pc.p.monthly_delta_eur)) : qsTr("Surcoût de %1 par mois").arg(Fmt.eur(pc.p.monthly_delta_eur)))
                     color: pc.p.monthly_delta_eur < 0 ? Theme.ok : (pc.p.is_current ? Theme.text3 : Theme.text2)
                     font.pixelSize: Theme.fsSmall
                     font.weight: Font.Medium
@@ -93,11 +93,11 @@ Page {
                 Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border }
                 Repeater {
                     model: [
-                        { k: "Capacité", v: Fmt.factor(pc.p.capacity_ratio) + " de ton plan", t: "Quota hebdomadaire comparé à ton plan actuel." },
-                        { k: "Semaine moyenne", v: pc.p.mean_pct > 100 ? (pc.p.is_current ? "\u2248 100 % (limite)" : "bloqué") : Fmt.pct(pc.p.mean_pct), t: "Où tes semaines passées auraient fini sur ce forfait (« bloqué » : la limite aurait été atteinte avant le reset)." },
-                        { k: "Semaine chargée (9 sur 10)", v: pc.p.p90_pct > 100 ? (pc.p.is_current ? "100 % (limite)" : "bloqué") : Fmt.pct(pc.p.p90_pct), t: "9 semaines sur 10 finissent en dessous." },
-                        { k: "Semaines bloquées", v: pc.p.blocked_windows + " / " + pc.p.windows, t: "Semaines où tu aurais atteint la limite avant le reset." },
-                        { k: "Blocage typique", v: pc.p.typical_block || "jamais", t: "Moment habituel où la limite aurait été atteinte." }
+                        { k: qsTr("Capacité"), v: qsTr("%1 de ton plan").arg(Fmt.factor(pc.p.capacity_ratio)), t: qsTr("Quota hebdomadaire comparé à ton plan actuel.") },
+                        { k: qsTr("Semaine moyenne"), v: pc.p.mean_pct > 100 ? (pc.p.is_current ? qsTr("\u2248 100 % (limite)") : qsTr("bloqué")) : Fmt.pct(pc.p.mean_pct), t: qsTr("Où tes semaines passées auraient fini sur ce forfait (« bloqué » : la limite aurait été atteinte avant le reset).") },
+                        { k: qsTr("Semaine chargée (9 sur 10)"), v: pc.p.p90_pct > 100 ? (pc.p.is_current ? qsTr("100 % (limite)") : qsTr("bloqué")) : Fmt.pct(pc.p.p90_pct), t: qsTr("9 semaines sur 10 finissent en dessous.") },
+                        { k: qsTr("Semaines bloquées"), v: pc.p.blocked_windows + " / " + pc.p.windows, t: qsTr("Semaines où tu aurais atteint la limite avant le reset.") },
+                        { k: qsTr("Blocage typique"), v: pc.p.typical_block || qsTr("jamais"), t: qsTr("Moment habituel où la limite aurait été atteinte.") }
                     ]
                     delegate: RowLayout {
                         required property var modelData
@@ -114,8 +114,8 @@ Page {
                 // hit the limit some weeks); the others by whether they would suit this usage.
                 Chip {
                     text: pc.p.is_current
-                          ? (pc.p.fits ? "te convient" : "limite atteinte " + pc.p.blocked_windows + " sem. sur " + pc.p.windows)
-                          : (pc.p.fits ? "te conviendrait" : "trop juste pour toi")
+                          ? (pc.p.fits ? qsTr("te convient") : qsTr("limite atteinte %1 sem. sur %2").arg(pc.p.blocked_windows).arg(pc.p.windows))
+                          : (pc.p.fits ? qsTr("te conviendrait") : qsTr("trop juste pour toi"))
                     tone: pc.p.fits ? "ok" : (pc.p.is_current ? "warn" : "danger")
                     icon: pc.p.fits ? "check" : (pc.p.is_current ? "alert" : "x")
                 }
@@ -132,21 +132,21 @@ Page {
 
         Card {
             Layout.fillWidth: true; Layout.fillHeight: true; Layout.alignment: Qt.AlignTop
-            title: "Ce que vaut ton usage"
-            subtitle: "30 derniers jours, au tarif public de l'API"
-            info: "Valeur des jetons de cette machine au tarif de l'API, comparée au prix de l'abonnement. L'usage hors de cette machine n'est pas compté : la vraie valeur est plus haute."
+            title: qsTr("Ce que vaut ton usage")
+            subtitle: qsTr("30 derniers jours, au tarif public de l'API")
+            info: qsTr("Valeur des jetons de cette machine au tarif de l'API, comparée au prix de l'abonnement. L'usage hors de cette machine n'est pas compté : la vraie valeur est plus haute.")
             RowLayout {
                 spacing: 18
                 Layout.fillWidth: true
                 ColumnLayout {
                     spacing: 2
                     Text { text: Fmt.eur((pg.plan.value_usd_30d || 0) * pg.usdToEur); color: Theme.text; font.pixelSize: 28; font.weight: Font.DemiBold }
-                    Text { text: "valeur API (" + Fmt.usd(pg.plan.value_usd_30d) + ")"; color: Theme.text3; font.pixelSize: Theme.fsSmall }
+                    Text { text: qsTr("valeur API (%1)").arg(Fmt.usd(pg.plan.value_usd_30d)); color: Theme.text3; font.pixelSize: Theme.fsSmall }
                 }
                 ColumnLayout {
                     spacing: 2
                     Text { text: Fmt.factor(pg.plan.roi); color: (pg.plan.roi || 0) >= 1 ? Theme.ok : Theme.warn; font.pixelSize: 28; font.weight: Font.DemiBold }
-                    Text { text: "le prix de l'abonnement"; color: Theme.text3; font.pixelSize: Theme.fsSmall }
+                    Text { text: qsTr("le prix de l'abonnement"); color: Theme.text3; font.pixelSize: Theme.fsSmall }
                 }
             }
             Rectangle {
@@ -167,17 +167,17 @@ Page {
                 }
             }
             Text {
-                text: "Gris : le prix (" + Fmt.eur(pg.account.price_eur) + "). Vert : ce que tu en tires en plus."
+                text: qsTr("Gris : le prix (%1). Vert : ce que tu en tires en plus.").arg(Fmt.eur(pg.account.price_eur))
                 color: Theme.text3; font.pixelSize: Theme.fsSmall; wrapMode: Text.WordWrap; Layout.fillWidth: true
             }
             Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border }
             Repeater {
                 model: [
-                    { k: "Inutilisé par mois", v: Fmt.eur(pg.plan.unused_eur_per_month), t: "Part moyenne du quota laissée au reset (" + Fmt.pct(pg.plan.mean_unused_pct) + "), convertie en euros d'abonnement." },
-                    { k: "Taux de change", v: pg.plan.usd_per_point ? "≈ " + Fmt.usd(pg.plan.usd_per_point) + " par point" : "pas encore appris", t: "Valeur API d'un point du compteur hebdo (1 % de la semaine), apprise en comparant tes jetons au compteur." },
-                    { k: "Quota d'une semaine", v: pg.plan.weekly_allowance_usd ? "≈ " + Fmt.usd(pg.plan.weekly_allowance_usd) : "—", t: "Valeur API de 100 % du compteur hebdo." },
-                    { k: "Semaine médiane", v: Fmt.pct(pg.plan.median_final_pct), t: "La moitié de tes semaines finit en dessous." },
-                    { k: "Semaine la plus chargée", v: Fmt.pct(pg.plan.max_final_pct), t: "" }
+                    { k: qsTr("Inutilisé par mois"), v: Fmt.eur(pg.plan.unused_eur_per_month), t: qsTr("Part moyenne du quota laissée au reset (%1), convertie en euros d'abonnement.").arg(Fmt.pct(pg.plan.mean_unused_pct)) },
+                    { k: qsTr("Taux de change"), v: pg.plan.usd_per_point ? qsTr("≈ %1 par point").arg(Fmt.usd(pg.plan.usd_per_point)) : qsTr("pas encore appris"), t: qsTr("Valeur API d'un point du compteur hebdo (1 % de la semaine), apprise en comparant tes jetons au compteur.") },
+                    { k: qsTr("Quota d'une semaine"), v: pg.plan.weekly_allowance_usd ? "≈ " + Fmt.usd(pg.plan.weekly_allowance_usd) : "—", t: qsTr("Valeur API de 100 % du compteur hebdo.") },
+                    { k: qsTr("Semaine médiane"), v: Fmt.pct(pg.plan.median_final_pct), t: qsTr("La moitié de tes semaines finit en dessous.") },
+                    { k: qsTr("Semaine la plus chargée"), v: Fmt.pct(pg.plan.max_final_pct), t: "" }
                 ]
                 delegate: RowLayout {
                     required property var modelData
@@ -193,10 +193,10 @@ Page {
 
         Card {
             Layout.fillWidth: true; Layout.fillHeight: true; Layout.alignment: Qt.AlignTop
-            title: "Selon le type de semaine"
-            subtitle: "Fin de semaine moyenne et maximale"
-            info: "Les semaines de cours et les vacances ne se ressemblent pas : le verdict en tient compte."
-            EmptyState { visible: (pg.plan.by_regime || []).length === 0; icon: "calendar"; text: "Pas encore assez de semaines de chaque type." }
+            title: qsTr("Selon le type de semaine")
+            subtitle: qsTr("Fin de semaine moyenne et maximale")
+            info: qsTr("Les semaines de cours et les vacances ne se ressemblent pas : le verdict en tient compte.")
+            EmptyState { visible: (pg.plan.by_regime || []).length === 0; icon: "calendar"; text: qsTr("Pas encore assez de semaines de chaque type.") }
             Repeater {
                 model: pg.plan.by_regime || []
                 delegate: ColumnLayout {
@@ -207,7 +207,7 @@ Page {
                     RowLayout {
                         Layout.fillWidth: true
                         Text { text: rg.modelData.label; color: Theme.text; font.pixelSize: Theme.fsBody; font.weight: Font.Medium; Layout.fillWidth: true }
-                        Text { text: rg.modelData.windows + " sem."; color: Theme.text3; font.pixelSize: Theme.fsSmall }
+                        Text { text: qsTr("%1 sem.").arg(rg.modelData.windows); color: Theme.text3; font.pixelSize: Theme.fsSmall }
                     }
                     Item {
                         Layout.fillWidth: true
@@ -226,14 +226,14 @@ Page {
                         Rectangle { x: parent.width * 100 / 110; width: 2; height: parent.height; color: Theme.danger; opacity: 0.7 }
                     }
                     Text {
-                        text: "moyenne " + Fmt.pct(rg.modelData.mean_final_pct) + " · maximum " + Fmt.pct(rg.modelData.max_final_pct)
+                        text: qsTr("moyenne %1 · maximum %2").arg(Fmt.pct(rg.modelData.mean_final_pct)).arg(Fmt.pct(rg.modelData.max_final_pct))
                         color: Theme.text2; font.pixelSize: Theme.fsSmall
                     }
                 }
             }
             Legend {
                 visible: (pg.plan.by_regime || []).length > 0
-                items: [{ label: "Moyenne", color: Theme.accent }, { label: "Maximum", color: Theme.alpha(Theme.accent, 0.3) }, { label: "Limite", color: Theme.danger, line: true }]
+                items: [{ label: qsTr("Moyenne"), color: Theme.accent }, { label: qsTr("Maximum"), color: Theme.alpha(Theme.accent, 0.3) }, { label: qsTr("Limite"), color: Theme.danger, line: true }]
             }
         }
     }

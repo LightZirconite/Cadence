@@ -11,11 +11,16 @@ Card {
     property var meters: []
     property var modes: ({})
     readonly property var primary: meters.find(m => m.key === "weekly_all") || meters[0] || null
-    function shortName(m) { return m.key === "weekly_all" ? "Tous modèles" : String(m.label).replace("Hebdo · ", "") }
+    function shortName(m) { return m.key === "weekly_all" ? qsTr("Tous modèles") : String(m.label).replace(/^(Hebdo|Weekly) · /, "") }
+    // "fable:high" -> "Fable · effort élevé" in the current language (falls back to the engine's label)
+    function modeLabel(r) {
+        const m = String(r.mode || "")
+        return m.length ? Fmt.mode(m) : String(r.label)
+    }
 
-    title: "Ce que tu peux te permettre"
-    subtitle: expectedH > 0 ? "Tu travailles en général ≈ " + Fmt.hours(expectedH) + " de session d'ici le reset" : "Ce que le budget restant permet, par mode"
-    info: "Pour chaque modèle et niveau d'effort : combien de points il coûte par heure de session (mesuré sur tes semaines), et combien d'heures de session le budget restant permet dans ce mode seul, avant que le compteur le plus serré n'atteigne la cible. Le verdict compare cela à ton nombre d'heures habituel d'ici le reset : « Tient » = tu restes sous la cible, « Juste » = à la limite, « Trop » = tu la dépasserais. ≈ = estimé faute d'historique."
+    title: qsTr("Ce que tu peux te permettre")
+    subtitle: expectedH > 0 ? qsTr("Tu travailles en général ≈ %1 de session d'ici le reset").arg(Fmt.hours(expectedH)) : qsTr("Ce que le budget restant permet, par mode")
+    info: qsTr("Pour chaque modèle et niveau d'effort : combien de points il coûte par heure de session (mesuré sur tes semaines), et combien d'heures de session le budget restant permet dans ce mode seul, avant que le compteur le plus serré n'atteigne la cible. Le verdict compare cela à ton nombre d'heures habituel d'ici le reset : « Tient » = tu restes sous la cible, « Juste » = à la limite, « Trop » = tu la dépasserais. ≈ = estimé faute d'historique.")
     readonly property real expectedH: modesCard.primary && modesCard.primary.pace ? modesCard.primary.pace.expected_session_h_remaining || 0 : 0
     readonly property bool compactTable: width < 470
     readonly property var rows: modesCard.modes.rows || []
@@ -24,8 +29,8 @@ Card {
     EmptyState {
         visible: modesCard.rows.length === 0
         icon: "gauge"
-        title: "Pas encore assez d'historique"
-        text: modesCard.modes.note || "Les modes apparaîtront après quelques heures d'usage."
+        title: qsTr("Pas encore assez d'historique")
+        text: modesCard.modes.note || qsTr("Les modes apparaîtront après quelques heures d'usage.")
     }
 
     // header row
@@ -33,7 +38,7 @@ Card {
         visible: modesCard.rows.length > 0
         Layout.fillWidth: true
         spacing: 8
-        Text { text: "Modèle · effort"; color: Theme.text3; font.pixelSize: Theme.fsMicro; font.weight: Font.Medium; Layout.fillWidth: true }
+        Text { text: qsTr("Modèle · effort"); color: Theme.text3; font.pixelSize: Theme.fsMicro; font.weight: Font.Medium; Layout.fillWidth: true }
         Repeater {
             model: modesCard.compactTable ? [] : modesCard.meters
             Text {
@@ -46,12 +51,12 @@ Card {
             }
         }
         Text {
-            text: modesCard.compactTable ? "Permis" : "Heures permises"
+            text: modesCard.compactTable ? qsTr("Permis") : qsTr("Heures permises")
             color: Theme.text3; font.pixelSize: Theme.fsMicro; font.weight: Font.Medium
             horizontalAlignment: Text.AlignRight
             Layout.preferredWidth: modesCard.compactTable ? 50 : 96
             HoverHandler { id: hph }
-            Tip { visible: hph.hovered; text: "Heures de session que le budget restant permet dans ce mode, jusqu'à la cible." }
+            Tip { visible: hph.hovered; text: qsTr("Heures de session que le budget restant permet dans ce mode, jusqu'à la cible.") }
         }
         Item { Layout.preferredWidth: 56 }
     }
@@ -82,7 +87,7 @@ Card {
                     FamilyDot { family: mrow.modelData.family }
                     Text {
                         // "Fable · effort élevé" -> "Fable · élevé": the column header says what the parts are.
-                        text: String(mrow.modelData.label).replace("effort ", "")
+                        text: modesCard.modeLabel(mrow.modelData).replace(/effort\s*/, "")
                         color: Theme.text
                         font.pixelSize: Theme.fsBody
                         font.weight: mrow.rec ? Font.DemiBold : Font.Normal
@@ -95,15 +100,15 @@ Card {
                         visible: mrow.rec
                         name: "sparkle"; size: 14; color: Theme.accent
                         HoverHandler { id: rech }
-                        Tip { visible: rech.hovered; text: "Mode conseillé : le plus capable qui tient jusqu'au reset avec tes heures habituelles." }
+                        Tip { visible: rech.hovered; text: qsTr("Mode conseillé : le plus capable qui tient jusqu'au reset avec tes heures habituelles.") }
                     }
                     Text {
                         visible: mrow.cur
-                        text: "actuel"
+                        text: qsTr("actuel")
                         color: Theme.text3
                         font.pixelSize: Theme.fsMicro
                         HoverHandler { id: curh }
-                        Tip { visible: curh.hovered; text: "Le mode que tu utilises le plus depuis 24 h." }
+                        Tip { visible: curh.hovered; text: qsTr("Le mode que tu utilises le plus depuis 24 h.") }
                     }
                     Item { Layout.fillWidth: true }
                     Repeater {
@@ -133,7 +138,7 @@ Card {
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
                             implicitHeight: 20
-                            text: ({ ok: "Tient", tight: "Juste", no: "Trop" })[mrow.modelData.verdict] || mrow.modelData.verdict
+                            text: ({ ok: qsTr("Tient"), tight: qsTr("Juste"), no: qsTr("Trop") })[mrow.modelData.verdict] || mrow.modelData.verdict
                             tone: ({ ok: "ok", tight: "warn", no: "danger" })[mrow.modelData.verdict] || ""
                         }
                     }
@@ -142,11 +147,11 @@ Card {
                     visible: mh.hovered
                     text: {
                         const m = mrow.modelData
-                        let s = m.label + " : " + (m.rates || []).map(r => Fmt.rate(r.pts_per_h) + " sur " + (modesCard.meters.find(x => x.key === r.meter) || { label: r.meter }).label).join(", ") + ".\n"
-                        s += "Le budget restant paie " + Fmt.hours(m.hours_affordable) + " de session dans ce mode"
-                             + (modesCard.expectedH > 0 ? " ; tu en fais en général " + Fmt.hours(modesCard.expectedH) + " d'ici le reset" : "") + ".\n"
-                        s += "Fin de semaine si tu ne fais que ça : " + (m.projected_final || []).map(p => Fmt.pct(p.pct)).join(" / ") + ".\n"
-                        s += "Basé sur " + Fmt.hours(m.basis_session_hours) + " de sessions" + (m.estimated ? " (extrapolé)." : ".")
+                        let s = qsTr("%1 : %2.").arg(modesCard.modeLabel(m)).arg((m.rates || []).map(r => qsTr("%1 sur %2").arg(Fmt.rate(r.pts_per_h)).arg((modesCard.meters.find(x => x.key === r.meter) || { label: r.meter }).label)).join(", ")) + "\n"
+                        s += qsTr("Le budget restant paie %1 de session dans ce mode").arg(Fmt.hours(m.hours_affordable))
+                             + (modesCard.expectedH > 0 ? qsTr(" ; tu en fais en général %1 d'ici le reset").arg(Fmt.hours(modesCard.expectedH)) : "") + ".\n"
+                        s += qsTr("Fin de semaine si tu ne fais que ça : %1.").arg((m.projected_final || []).map(p => Fmt.pct(p.pct)).join(" / ")) + "\n"
+                        s += qsTr("Basé sur %1 de sessions").arg(Fmt.hours(m.basis_session_hours)) + (m.estimated ? qsTr(" (extrapolé).") : ".")
                         return s
                     }
                 }
@@ -155,7 +160,7 @@ Card {
     }
     Text {
         visible: modesCard.rows.length > 0 && text.length > 0
-        text: (modesCard.modes.note || "") + (modesCard.modes.parallelism ? (modesCard.modes.note ? " " : "") + "Parallélisme habituel : " + Fmt.num(modesCard.modes.parallelism, 1) + " sessions." : "")
+        text: (modesCard.modes.note || "") + (modesCard.modes.parallelism ? (modesCard.modes.note ? " " : "") + qsTr("Parallélisme habituel : %1 sessions.").arg(Fmt.num(modesCard.modes.parallelism, 1)) : "")
         color: Theme.text3
         font.pixelSize: Theme.fsSmall
         wrapMode: Text.WordWrap

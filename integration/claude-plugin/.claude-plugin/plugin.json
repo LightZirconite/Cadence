@@ -1,7 +1,7 @@
 {
   "name": "cld-help",
   "version": "0.1.0",
-  "description": "Cadence: nourrit le suivi du quota Claude (cld) et l'affiche dans Claude: bouton, panneau, /quota, contexte de session",
+  "description": "Cadence: feeds the Claude quota tracker (cld) and shows it inside Claude: button, pane, /quota, session context. Texts in English or French, following Cadence's language.",
   "author": { "name": "LightZirconite" },
   "license": "AGPL-3.0-or-later",
   "types": "./types/index.d.ts"

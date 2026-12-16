@@ -20,6 +20,8 @@ struct BackendOptions {
     QString initialTab;      // tab of the initial page ("plan" = the overview's "Planifier" tab)
     bool animations = true;  // false in screenshot mode
     bool screenshot = false;
+    QString language = QStringLiteral("fr");  // initial UI language, "fr" or "en"
+    bool languagePinned = false;              // CADENCE_LANG set: the dashboard cannot change it
 };
 
 class Backend : public QObject
@@ -47,6 +49,7 @@ class Backend : public QObject
     Q_PROPERTY(QVariantMap config READ config NOTIFY configChanged)
     Q_PROPERTY(bool refreshing READ refreshing NOTIFY statusChanged)
     Q_PROPERTY(QString version READ version CONSTANT)
+    Q_PROPERTY(QString language READ language NOTIFY languageChanged)
 
 public:
     explicit Backend(const BackendOptions &opts, QObject *parent = nullptr);
@@ -75,6 +78,9 @@ public:
     QVariantMap config() const { return m_config; }
     bool refreshing() const { return m_refreshing; }
     QString version() const;
+    QString language() const { return m_lang; }
+    /// Switches the UI language ("fr"/"en"); anything else is ignored.
+    void setLanguage(const QString &lang);
 
     /// Starts `cld api <method> …` (or reads the fixture) and answers with result()/failed().
     /// `args`: {from: 123, by: "project", _: ["positional", …]}; keys map to `--key value`.
@@ -103,6 +109,7 @@ signals:
     void trayAvailableChanged();
     void closeToTrayChanged();
     void configChanged();
+    void languageChanged(const QString &lang);
     void result(int requestId, const QVariant &data);
     void failed(int requestId, const QString &message);
     void toast(const QString &message);
@@ -125,6 +132,7 @@ private:
     static Backend *s_instance;
     BackendOptions m_opts;
     QString m_cld;
+    QString m_lang;
     QVariantMap m_dashboard;
     QVariantMap m_pendingDashboard;  // parsed while hidden, applied on show
     QVariantMap m_config;

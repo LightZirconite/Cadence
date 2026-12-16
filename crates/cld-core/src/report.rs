@@ -1,6 +1,6 @@
 //! Human outputs: `cld status`, `cld report`, `cld statusline`, `cld doctor`, the session-start hook.
 
-use cld_engine::{EngineInput, EngineOutput};
+use cld_engine::{tr, trs, EngineInput, EngineOutput};
 use jiff::tz::TimeZone;
 
 use crate::api;
@@ -79,25 +79,25 @@ pub fn meter_views(input: &EngineInput, out: &EngineOutput, now: i64) -> Vec<Met
 
 fn reset_txt(end: Option<i64>, tz: &TimeZone, now: i64) -> String {
     match end {
-        Some(e) if e > now => format!("reset {} (dans {})", util::fmt_short_time_fr(e, tz), util::fmt_duration_fr(e - now)),
-        _ => "reset inconnu".into(),
+        Some(e) if e > now => tr!("reset {} (dans {})", "resets {} (in {})", util::fmt_short_time_fr(e, tz), util::fmt_duration_fr(e - now)),
+        _ => trs!("reset inconnu", "reset unknown").into(),
     }
 }
 
 fn meter_line(m: &MeterView, now: i64) -> String {
     if !m.known {
-        return format!("{} : ? (pas de relevé dans cette fenêtre)", m.label);
+        return tr!("{} : ? (pas de relevé dans cette fenêtre)", "{}: ? (no reading in this window)", m.label);
     }
     if m.estimated {
         // no reading of this meter in the window: the figure only counts the local tokens
-        return format!("{} : non mesuré (au moins {} d'après l'usage local)", m.label, fmt_pct(m.used));
+        return tr!("{} : non mesuré (au moins {} d'après l'usage local)", "{}: not measured (at least {} from local usage)", m.label, fmt_pct(m.used));
     }
-    let mut s = format!("{} : {}", m.label, fmt_pct(m.used));
+    let mut s = tr!("{} : {}", "{}: {}", m.label, fmt_pct(m.used));
     if let Some((p10, p50, p90, _)) = m.forecast {
         let hi = if p90 > 100.0 { "100+".to_string() } else { util::fmt_num(p90, 0) };
-        s.push_str(&format!(" → prévision {} ({}–{})", fmt_pct(p50), util::fmt_num(p10.min(100.0), 0), hi));
+        s.push_str(&tr!(" → prévision {} ({}–{})", " → forecast {} ({}–{})", fmt_pct(p50), util::fmt_num(p10.min(100.0), 0), hi));
     } else if m.last_ts > 0 {
-        s.push_str(&format!(" (relevé il y a {})", util::fmt_duration_fr(now - m.last_ts)));
+        s.push_str(&tr!(" (relevé il y a {})", " (read {} ago)", util::fmt_duration_fr(now - m.last_ts)));
     }
     s
 }
@@ -107,30 +107,30 @@ pub fn status_lines(core: &Core, input: &EngineInput, d: &Dashboard, now: i64) -
     let mut lines = Vec::new();
     match views.first() {
         Some(p) => lines.push(format!("{} · {}", meter_line(p, now), reset_txt(p.window_end, &core.tz, now))),
-        None => lines.push("Aucun compteur observé pour l'instant.".into()),
+        None => lines.push(trs!("Aucun compteur observé pour l'instant.", "No meter observed yet.").into()),
     }
     let others: Vec<String> = views.iter().skip(1).map(|m| meter_line(m, now)).collect();
     lines.push(if others.is_empty() {
-        format!("Aujourd'hui : {} pts estimés, {}{}$ d'usage local, {} requêtes", util::fmt_num(d.today.pts, 1), util::fmt_num(d.today.cost_usd, 2), util::NBSP, d.today.requests)
+        tr!("Aujourd'hui : {} pts estimés, {} d'usage local, {} requêtes", "Today: {} pts estimated, {} of local usage, {} requests", util::fmt_num(d.today.pts, 1), util::fmt_usd(d.today.cost_usd), d.today.requests)
     } else {
         others.join(" · ")
     });
     let a = &d.engine.advice;
     let mut third = if a.title.is_empty() {
         match d.engine.warnings.first() {
-            Some(w) => format!("Conseil : indisponible ({w})"),
-            None => "Conseil : indisponible".into(),
+            Some(w) => tr!("Conseil : indisponible ({w})", "Advice: unavailable ({w})"),
+            None => trs!("Conseil : indisponible", "Advice: unavailable").into(),
         }
     } else {
-        format!("Conseil : {}", a.title)
+        tr!("Conseil : {}", "Advice: {}", a.title)
     };
     if let Some(m) = &d.engine.modes.recommended {
-        third.push_str(&format!(" · mode conseillé {}", api::mode_label(m)));
+        third.push_str(&tr!(" · mode conseillé {}", " · recommended mode {}", api::mode_label(m)));
     }
     if !d.engine.resets.headline.is_empty() {
         third.push_str(&format!(" · {}", d.engine.resets.headline));
     }
-    third.push_str(if d.collector.daemon_running { " · collecteur actif" } else { " · collecteur arrêté" });
+    third.push_str(if d.collector.daemon_running { trs!(" · collecteur actif", " · collector running") } else { trs!(" · collecteur arrêté", " · collector stopped") });
     if !d.collector.initial_import.done {
         third.push_str(&format!(" · import {}/{}", d.collector.initial_import.files_done, d.collector.initial_import.files_total));
     }
@@ -151,11 +151,11 @@ pub fn statusline(input: &EngineInput, d: &Dashboard, tz: &TimeZone, now: i64) -
         parts.push(s);
     }
     if let Some(e) = views.first().and_then(|m| m.window_end).filter(|e| *e > now) {
-        parts.push(format!("reset {}", util::fmt_duration_fr(e - now)));
+        parts.push(tr!("reset {}", "resets in {}", util::fmt_duration_fr(e - now)));
     }
     let _ = tz;
     if parts.is_empty() {
-        "Cadence : pas encore de mesure".into()
+        trs!("Cadence : pas encore de mesure", "Cadence: no measurement yet").into()
     } else {
         parts.join(" · ")
     }
@@ -166,20 +166,21 @@ pub fn report(core: &Core, input: &EngineInput, d: &Dashboard, now: i64, md: boo
     let b = |s: &str| if md { format!("**{s}**") } else { s.to_string() };
     let mut out: Vec<String> = Vec::new();
     let gen = util::zoned(d.generated_at, tz);
-    out.push(format!("{} · forfait {} · {:02}:{:02}", b("Cadence"), d.account.plan_label, gen.hour(), gen.minute()));
+    out.push(tr!("{} · forfait {} · {:02}:{:02}", "{} · plan {} · {:02}:{:02}", b("Cadence"), d.account.plan_label, gen.hour(), gen.minute()));
     let views = meter_views(input, &d.engine, now);
     if md && !views.is_empty() {
-        out.push("| Compteur | Actuel | Fin de fenêtre (p10–p90) | Reset |".into());
+        out.push(trs!("| Compteur | Actuel | Fin de fenêtre (p10–p90) | Reset |", "| Meter | Current | End of window (p10–p90) | Reset |").into());
         out.push("|---|---|---|---|".into());
     }
     for m in &views {
         let fc = match m.forecast {
-            Some((p10, p50, p90, ph)) => format!(
-                "{} ({}–{}), risque 100{}% {}",
+            Some((p10, p50, p90, ph)) => tr!(
+                "{} ({}–{}), risque {} {}",
+                "{} ({}–{}), {} risk {}",
                 fmt_pct(p50),
                 util::fmt_num(p10.min(100.0), 0),
                 if p90 > 100.0 { "100+".to_string() } else { util::fmt_num(p90, 0) },
-                util::NBSP,
+                fmt_pct(100.0),
                 fmt_pct((ph * 100.0).round())
             ),
             None => "—".into(),
@@ -190,30 +191,31 @@ pub fn report(core: &Core, input: &EngineInput, d: &Dashboard, now: i64, md: boo
         };
         // a meter without a reading of its own in the window: no figure to steer by
         let (cur, fc) = if !m.known {
-            ("? (pas de relevé)".to_string(), fc)
+            (trs!("? (pas de relevé)", "? (no reading)").to_string(), fc)
         } else if m.estimated {
-            (format!("non mesuré (au moins {} d'après l'usage local)", fmt_pct(m.used)), "—".to_string())
+            (tr!("non mesuré (au moins {} d'après l'usage local)", "not measured (at least {} from local usage)", fmt_pct(m.used)), "—".to_string())
         } else {
-            (format!("{}{}", fmt_pct(m.used), if m.stale { " (ancien)" } else { "" }), fc)
+            (format!("{}{}", fmt_pct(m.used), if m.stale { trs!(" (ancien)", " (old)") } else { "" }), fc)
         };
         if md {
             out.push(format!("| {} | {} | {} | {} |", m.label, cur, fc, reset));
         } else {
-            out.push(format!("{} : {} · fin {} · reset {}", m.label, cur, fc, reset));
+            out.push(tr!("{} : {} · fin {} · reset {}", "{}: {} · end {} · reset {}", m.label, cur, fc, reset));
         }
     }
     // Only a meter Cadence actually reads, and only when reaching 100 % is more likely than not.
     if let Some(m) = views.iter().find(|m| m.hit_ts.is_some() && !m.estimated) {
-        out.push(format!(
-            "100{}% probablement atteint {} si tu gardes ton rythme habituel ({}).",
-            util::NBSP,
+        out.push(tr!(
+            "{} probablement atteint {} si tu gardes ton rythme habituel ({}).",
+            "{} likely reached {} if you keep your usual pace ({}).",
+            fmt_pct(100.0),
             util::fmt_moment_fr(m.hit_ts.unwrap_or(0), tz, now),
             m.label
         ));
     }
     let a = &d.engine.advice;
     if !a.title.is_empty() {
-        out.push(format!("{} {}", b("Conseil :"), a.title));
+        out.push(format!("{} {}", b(trs!("Conseil :", "Advice:")), a.title));
         if !a.body.is_empty() {
             out.push(a.body.clone());
         }
@@ -221,14 +223,15 @@ pub fn report(core: &Core, input: &EngineInput, d: &Dashboard, now: i64, md: boo
             out.push(format!("- {act}"));
         }
     } else if let Some(w) = d.engine.warnings.first() {
-        out.push(format!("{} prévision indisponible ({w})", b("Conseil :")));
+        out.push(tr!("{} prévision indisponible ({w})", "{} forecast unavailable ({w})", b(trs!("Conseil :", "Advice:"))));
     }
     // limit resets: those used this week, then those still held
     for m in &d.engine.meters {
         for r in &m.resets {
-            out.push(format!(
+            out.push(tr!(
                 "{} {} · {} : de {} à {}",
-                b("Reset utilisé :"),
+                "{} {} · {}: from {} to {}",
+                b(trs!("Reset utilisé :", "Reset used:")),
                 util::fmt_short_time_fr(r.ts, tz),
                 m.label,
                 fmt_pct(r.from_pct),
@@ -245,13 +248,14 @@ pub fn report(core: &Core, input: &EngineInput, d: &Dashboard, now: i64, md: boo
     }
     for (label, advice, n) in held {
         let count = if n > 1 { format!(" ×{n}") } else { String::new() };
-        out.push(format!("{} {label}{count} · {advice}", b("En réserve :")));
+        out.push(format!("{} {label}{count} · {advice}", b(trs!("En réserve :", "In reserve:"))));
     }
     if let Some(p) = d.engine.meters.first() {
         if p.pace.target_pct > 0.0 {
-            out.push(format!(
+            out.push(tr!(
                 "{} {} pts dépensés aujourd'hui sur {} prévus, encore {} possibles ; écart au rythme idéal {}{} pts",
-                b("Rythme :"),
+                "{} {} pts spent today out of {} planned, {} still available; gap to ideal pace {}{} pts",
+                b(trs!("Rythme :", "Pace:")),
                 util::fmt_num(p.pace.today_spent_pts, 1),
                 util::fmt_num(p.pace.today_planned_pts, 1),
                 util::fmt_num(p.pace.today_budget_pts, 1),
@@ -264,10 +268,10 @@ pub fn report(core: &Core, input: &EngineInput, d: &Dashboard, now: i64, md: boo
             .days
             .iter()
             .filter(|d| d.when != "past" && d.mode != "normal")
-            .map(|d| format!("{} {}", d.label, if d.mode == "intense" { "à fond" } else { "absent" }))
+            .map(|d| format!("{} {}", d.label, if d.mode == "intense" { trs!("à fond", "all out") } else { trs!("absent", "away") }))
             .collect();
         if !marked.is_empty() {
-            out.push(format!("{} {}", b("Jours :"), marked.join(", ")));
+            out.push(format!("{} {}", b(trs!("Jours :", "Days:")), marked.join(", ")));
         }
     }
     if let Some(rec) = &d.engine.modes.recommended {
@@ -278,32 +282,31 @@ pub fn report(core: &Core, input: &EngineInput, d: &Dashboard, now: i64, md: boo
             .iter()
             .filter(|r| r.verdict == "ok")
             .take(3)
-            .map(|r| format!("{} ({}{}h)", api::mode_label(&r.mode), util::fmt_num(r.hours_affordable, 1), util::NBSP))
+            .map(|r| format!("{} ({})", api::mode_label(&r.mode), util::fmt_h(r.hours_affordable)))
             .collect();
-        out.push(format!("{} {}{}", b("Mode conseillé :"), api::mode_label(rec), if alts.is_empty() { String::new() } else { format!(" — possibles : {}", alts.join(", ")) }));
+        out.push(format!("{} {}{}", b(trs!("Mode conseillé :", "Recommended mode:")), api::mode_label(rec), if alts.is_empty() { String::new() } else { tr!(" — possibles : {}", " — possible: {}", alts.join(", ")) }));
     }
     let live = &d.live;
     if !live.sessions.is_empty() {
-        out.push(format!("{} {} pts/h en local, {} pts/h hors de cette machine", b("En ce moment :"), util::fmt_num(live.local_pts_per_h, 1), util::fmt_num(live.non_local_pts_per_h, 1)));
+        out.push(tr!("{} {} pts/h en local, {} pts/h hors de cette machine", "{} {} pts/h locally, {} pts/h off this machine", b(trs!("En ce moment :", "Right now:")), util::fmt_num(live.local_pts_per_h, 1), util::fmt_num(live.non_local_pts_per_h, 1)));
         for s in live.sessions.iter().take(3) {
             let agents = match s.agents { 0 => String::new(), 1 => ", 1 agent".to_string(), n => format!(", {n} agents") };
             out.push(format!("- {} ({}) · {} · {} pts/h{agents}", s.title, s.project, api::mode_label(&s.mode), util::fmt_num(s.pts_per_h, 1)));
         }
     } else {
-        out.push(format!("{} aucune session active ; aujourd'hui {} pts estimés ({}{}$)", b("En ce moment :"), util::fmt_num(d.today.pts, 1), util::fmt_num(d.today.cost_usd, 2), util::NBSP));
+        out.push(tr!("{} aucune session active ; aujourd'hui {} pts estimés ({})", "{} no active session; today {} pts estimated ({})", b(trs!("En ce moment :", "Right now:")), util::fmt_num(d.today.pts, 1), util::fmt_usd(d.today.cost_usd)));
     }
     if d.today.human_hours > 0.0 || d.today.autonomous_hours > 0.0 {
-        out.push(format!(
-            "{} {}{}h menées par toi, {}{}h en autonomie",
-            b("Aujourd'hui :"),
-            util::fmt_num(d.today.human_hours, 1),
-            util::NBSP,
-            util::fmt_num(d.today.autonomous_hours, 1),
-            util::NBSP
+        out.push(tr!(
+            "{} {} menées par toi, {} en autonomie",
+            "{} {} driven by you, {} autonomous",
+            b(trs!("Aujourd'hui :", "Today:")),
+            util::fmt_h(d.today.human_hours),
+            util::fmt_h(d.today.autonomous_hours)
         ));
     }
     for p in d.collector.problems.iter().take(2) {
-        out.push(format!("{} {} — {}", b("À noter :"), p.title, p.detail));
+        out.push(format!("{} {} — {}", b(trs!("À noter :", "Note:")), p.title, p.detail));
     }
     out.truncate(24);
     out.join("\n")
@@ -312,7 +315,7 @@ pub fn report(core: &Core, input: &EngineInput, d: &Dashboard, now: i64, md: boo
 pub fn doctor_text(doc: &Doctor) -> String {
     let mut out = Vec::new();
     for c in &doc.checks {
-        out.push(format!("[{}] {} : {}", if c.ok { "ok" } else { "!!" }, c.title, c.detail));
+        out.push(tr!("[{}] {} : {}", "[{}] {}: {}", if c.ok { "ok" } else { "!!" }, c.title, c.detail));
         if let Some(f) = c.fix.as_ref().filter(|_| !c.ok) {
             out.push(format!("      → {f}"));
         }
@@ -331,34 +334,34 @@ pub fn hook_context(d: &Dashboard, now: i64) -> Option<String> {
     for m in e.meters.iter().take(2) {
         if m.estimated {
             // a meter Cadence does not read: its figures are a guess, do not hand them to Claude
-            parts.push(format!("{} non mesuré", m.label));
+            parts.push(tr!("{} non mesuré", "{} not measured", m.label));
             continue;
         }
         let used = if m.used_pct_est > 0.0 { m.used_pct_est } else { m.used_pct };
         let mut s = format!("{} {}", m.label, fmt_pct(used));
         if !m.forecast.method.is_empty() && m.forecast.method != "none" {
-            s.push_str(&format!(" (fin de fenêtre prévue {}, risque d'atteindre 100{}% {})", fmt_pct(m.forecast.p50), util::NBSP, fmt_pct((m.forecast.p_hit * 100.0).round())));
+            s.push_str(&tr!(" (fin de fenêtre prévue {}, risque d'atteindre {} {})", " (forecast at end of window {}, risk of reaching {}: {})", fmt_pct(m.forecast.p50), fmt_pct(100.0), fmt_pct((m.forecast.p_hit * 100.0).round())));
         }
         parts.push(s);
     }
     if parts.is_empty() {
         return None;
     }
-    let mut line1 = format!("Quota Claude (Cadence) : {}", parts.join(" ; "));
+    let mut line1 = tr!("Quota Claude (Cadence) : {}", "Claude quota (Cadence): {}", parts.join(" ; "));
     if let Some(p) = e.meters.first().filter(|p| p.window_end > now) {
-        line1.push_str(&format!(" ; reset {}", util::fmt_short_time_fr(p.window_end, &tz)));
+        line1.push_str(&tr!(" ; reset {}", "; resets {}", util::fmt_short_time_fr(p.window_end, &tz)));
     }
     line1.push('.');
     let mut line2 = Vec::new();
     if let Some(r) = &e.modes.recommended {
-        line2.push(format!("Mode conseillé : {}", api::mode_label(r)));
+        line2.push(tr!("Mode conseillé : {}", "Recommended mode: {}", api::mode_label(r)));
     }
     // Caution when a fleet of agents would endanger a meter.
     let rec_hours = e.modes.recommended.as_ref().and_then(|r| e.modes.rows.iter().find(|x| &x.mode == r)).map(|x| x.hours_affordable);
     let danger = e.advice.tone == "danger" || e.meters.iter().any(|m| !m.estimated && m.forecast.p_hit >= 0.5);
     let tight = rec_hours.map(|h| h < 3.0).unwrap_or(false) || e.modes.recommended.is_none() && !e.modes.rows.is_empty();
     if danger || tight {
-        line2.push("Prudence : lancer une flotte de sous-agents risque d'épuiser le quota avant le reset ; préfère peu d'agents et un effort modéré".into());
+        line2.push(trs!("Prudence : lancer une flotte de sous-agents risque d'épuiser le quota avant le reset ; préfère peu d'agents et un effort modéré", "Caution: launching a fleet of subagents may exhaust the quota before the reset; prefer few agents and a moderate effort").into());
     }
     let mut s = line1;
     if !line2.is_empty() {

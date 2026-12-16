@@ -10,7 +10,11 @@ if [ ! -x "$c" ]; then
   c=$(command -v cld 2>/dev/null) || c=""
 fi
 if [ -z "$c" ]; then
-  echo "cld introuvable" >&2
+  # French when the user's language is French (CADENCE_LANG, else the locale), English otherwise.
+  case "${CADENCE_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}}" in
+    fr*) echo "cld introuvable" >&2 ;;
+    *) echo "cld not found" >&2 ;;
+  esac
   exit 127
 fi
 exec "$c" "$@"

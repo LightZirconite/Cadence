@@ -6,6 +6,9 @@ use std::path::Path;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 
+use cld_engine::lang::is_en;
+use cld_engine::trs;
+
 pub fn now() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -140,11 +143,11 @@ pub fn capitalize(s: &str) -> String {
 /// French label of a meter key.
 pub fn meter_label(key: &str) -> String {
     match key {
-        "weekly_all" => "Hebdo · tous modèles".into(),
-        "session_5h" => "Session 5 h".into(),
-        "spend" => "Dépenses".into(),
+        "weekly_all" => trs!("Hebdo · tous modèles", "Weekly · all models").into(),
+        "session_5h" => trs!("Session 5 h", "5 h session").into(),
+        "spend" => trs!("Dépenses", "Spend").into(),
         k if k.starts_with("weekly_scoped:") => {
-            format!("Hebdo · {}", capitalize(&k["weekly_scoped:".len()..]))
+            format!("{} · {}", trs!("Hebdo", "Weekly"), capitalize(&k["weekly_scoped:".len()..]))
         }
         k => k.to_string(),
     }
@@ -161,9 +164,9 @@ pub fn meter_window_s(key: &str) -> i64 {
 /// Short French meter name for one-line outputs.
 pub fn meter_short(key: &str) -> String {
     match key {
-        "weekly_all" => "sem".into(),
+        "weekly_all" => trs!("sem", "wk").into(),
         "session_5h" => "5 h".into(),
-        "spend" => "dépenses".into(),
+        "spend" => trs!("dépenses", "spend").into(),
         k if k.starts_with("weekly_scoped:") => capitalize(&k["weekly_scoped:".len()..]),
         k => k.to_string(),
     }
@@ -229,25 +232,47 @@ pub fn weekday_index(z: &jiff::Zoned) -> usize {
 pub const WEEKDAYS_FR: [&str; 7] = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
 pub const WEEKDAYS_FR_SHORT: [&str; 7] = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
 
-/// "6 j 23 h", "3 h 05", "12 min".
+pub const WEEKDAYS_EN: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+pub const WEEKDAYS_EN_SHORT: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const MONTHS_EN_SHORT: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/// "9 pm", "12 am".
+fn hour_12(h: i8) -> String {
+    let h = h as i32;
+    format!("{} {}", if h % 12 == 0 { 12 } else { h % 12 }, if h < 12 { "am" } else { "pm" })
+}
+
+/// "6 j 23 h", "3 h 05", "12 min" ("6 d 23 h", "3 h 5 min" in English).
 pub fn fmt_duration_fr(secs: i64) -> String {
     let s = secs.max(0);
     let d = s / 86_400;
     let h = (s % 86_400) / 3600;
     let m = (s % 3600) / 60;
     if d > 0 {
-        format!("{d} j {h} h")
+        if is_en() { format!("{d} d {h} h") } else { format!("{d} j {h} h") }
     } else if h > 0 {
-        format!("{h} h {m:02}")
+        if is_en() { format!("{h} h {m} min") } else { format!("{h} h {m:02}") }
     } else {
         format!("{m} min")
     }
 }
 
-/// "jeudi vers 21 h" style moment.
+/// "jeudi vers 21 h" style moment ("Thursday around 9 pm" in English).
 pub fn fmt_moment_fr(ts: i64, tz: &TimeZone, now: i64) -> String {
     let z = zoned(ts, tz);
     let today = zoned(now, tz).date();
+    if is_en() {
+        let day = if z.date() == today {
+            "today".to_string()
+        } else if Some(z.date()) == today.tomorrow().ok() {
+            "tomorrow".to_string()
+        } else if (z.date() - today).get_days() >= 5 {
+            format!("{} {} {}", WEEKDAYS_EN[weekday_index(&z)], MONTHS_EN_SHORT[(z.month() as usize).clamp(1, 12) - 1], z.day())
+        } else {
+            WEEKDAYS_EN[weekday_index(&z)].to_string()
+        };
+        return format!("{day} around {}", hour_12(z.hour()));
+    }
     let day = if z.date() == today {
         "aujourd'hui".to_string()
     } else if Some(z.date()) == today.tomorrow().ok() {
@@ -264,27 +289,58 @@ pub fn fmt_moment_fr(ts: i64, tz: &TimeZone, now: i64) -> String {
 const MONTHS_FR_SHORT: [&str; 12] =
     ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 
-/// "jeu. 21:00".
+/// "jeu. 21:00" ("Thu 21:00" in English).
 pub fn fmt_short_time_fr(ts: i64, tz: &TimeZone) -> String {
     let z = zoned(ts, tz);
+    if is_en() {
+        return format!("{} {:02}:{:02}", WEEKDAYS_EN_SHORT[weekday_index(&z)], z.hour(), z.minute());
+    }
     format!("{} {:02}:{:02}", WEEKDAYS_FR_SHORT[weekday_index(&z)], z.hour(), z.minute())
+}
+
+/// Hours with one decimal: "1,5 h" (no-break space) in French, "1.5h" in English.
+pub fn fmt_h(x: f64) -> String {
+    if is_en() {
+        format!("{}h", fmt_num(x, 1))
+    } else {
+        format!("{}{NBSP}h", fmt_num(x, 1))
+    }
+}
+
+/// Dollars with two decimals: "2,40 $" (no-break space) in French, "$2.40" in English.
+pub fn fmt_usd(x: f64) -> String {
+    if is_en() {
+        format!("${}", fmt_num(x, 2))
+    } else {
+        format!("{}{NBSP}$", fmt_num(x, 2))
+    }
 }
 
 /// No-break space used before units in French text.
 pub const NBSP: char = '\u{a0}';
 
-/// Number with `dec` decimals in the French format of the app (decimal comma, no "-0").
+/// Number with `dec` decimals in the French format of the app (decimal comma, no "-0"); a decimal
+/// point in English.
 pub fn fmt_num(x: f64, dec: usize) -> String {
     let x = finite(x);
     let s = format!("{:.*}", dec, x);
     let s = if s.starts_with('-') && s[1..].chars().all(|c| c == '0' || c == '.') { s[1..].to_string() } else { s };
-    s.replace('.', ",")
+    if is_en() {
+        s
+    } else {
+        s.replace('.', ",")
+    }
 }
 
-/// Percentage in the French format of the app: "45,6 %" (no-break space), integers shown bare.
+/// Percentage in the French format of the app: "45,6 %" (no-break space), integers shown bare;
+/// "45.6%" in English.
 pub fn fmt_pct(x: f64) -> String {
     let dec = if (x - x.round()).abs() < 0.05 { 0 } else { 1 };
-    format!("{}{NBSP}%", fmt_num(x, dec))
+    if is_en() {
+        format!("{}%", fmt_num(x, dec))
+    } else {
+        format!("{}{NBSP}%", fmt_num(x, dec))
+    }
 }
 
 pub fn finite(x: f64) -> f64 {
@@ -358,5 +414,18 @@ mod fmt_tests {
         assert_eq!(super::fmt_pct(34.0), "34\u{a0}%");
         assert_eq!(super::fmt_num(-0.01, 1), "0,0");
         assert_eq!(super::fmt_num(1234.5678, 2), "1234,57");
+    }
+
+    #[test]
+    fn english_formats() {
+        cld_engine::lang::set_for_thread(Some(cld_engine::lang::Lang::En));
+        assert_eq!(super::fmt_pct(45.63), "45.6%");
+        assert_eq!(super::fmt_num(1234.5678, 2), "1234.57");
+        assert_eq!(super::fmt_duration_fr(6 * 86_400 + 23 * 3600), "6 d 23 h");
+        assert_eq!(super::fmt_duration_fr(3 * 3600 + 300), "3 h 5 min");
+        assert_eq!(super::fmt_usd(2.4), "$2.40");
+        assert_eq!(super::fmt_h(1.5), "1.5h");
+        assert_eq!(super::meter_label("weekly_scoped:fable"), "Weekly · Fable");
+        cld_engine::lang::set_for_thread(None);
     }
 }

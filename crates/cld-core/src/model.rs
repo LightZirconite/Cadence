@@ -14,6 +14,8 @@ pub struct Dashboard {
     pub schema: u32,
     pub generated_at: i64,
     pub app_version: String,
+    /// Language of the texts: "fr" or "en" (the app shows its own texts in it too).
+    pub lang: String,
     pub tz: String,
     pub account: AccountInfo,
     pub collector: Collector,

@@ -27,6 +27,8 @@ MACOS=0
 [[ $(uname -s) == Darwin ]] && MACOS=1
 
 export CLD_HELP_NO_NOTIFY=1
+# The checks below read the French texts of `cld doctor`: do not depend on the machine locale.
+export CADENCE_LANG=fr
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/cadence-test.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
 export CADENCE_API_URL="file://$WORK/api"
@@ -98,8 +100,9 @@ if ((SERVICE)); then
     launchctl setenv CADENCE_DOWNLOAD_URL "$CADENCE_DOWNLOAD_URL"
     launchctl setenv CLD_HELP_NO_NOTIFY 1
     launchctl setenv CADENCE_MINISIGN_PUBKEY "$CADENCE_MINISIGN_PUBKEY"
+    launchctl setenv CADENCE_LANG "$CADENCE_LANG"
   else
-    systemctl --user set-environment CADENCE_API_URL="$CADENCE_API_URL" CADENCE_DOWNLOAD_URL="$CADENCE_DOWNLOAD_URL" CLD_HELP_NO_NOTIFY=1 CADENCE_MINISIGN_PUBKEY="$CADENCE_MINISIGN_PUBKEY"
+    systemctl --user set-environment CADENCE_API_URL="$CADENCE_API_URL" CADENCE_DOWNLOAD_URL="$CADENCE_DOWNLOAD_URL" CLD_HELP_NO_NOTIFY=1 CADENCE_MINISIGN_PUBKEY="$CADENCE_MINISIGN_PUBKEY" CADENCE_LANG="$CADENCE_LANG"
   fi
 fi
 flags=(--no-plugin)

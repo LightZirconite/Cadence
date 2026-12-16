@@ -62,7 +62,7 @@ Item {
             required property int index
             x: hm.labelW + hourLabel.index * 6 * (hm.cellW + hm.gapPx)
             y: hm.gridH + 6
-            text: (hourLabel.index * 6) + " h"
+            text: qsTr("%1 h").arg(hourLabel.index * 6)
             color: Theme.text3
             font.pixelSize: Theme.fsMicro
         }
@@ -88,8 +88,8 @@ Item {
         height: hm.cellH
         Tip {
             visible: hm.hoverDay >= 0
-            text: hm.hoverDay < 0 ? "" : Fmt.weekdayName(hm.hoverDay) + ", " + hm.hoverHour + " h – " + (hm.hoverHour + 1) + " h : "
-                  + Fmt.pts((hm.cells[hm.hoverDay] || [])[hm.hoverHour] || 0) + " en moyenne"
+            text: hm.hoverDay < 0 ? "" : qsTr("%1, %2 h – %3 h : %4 en moyenne").arg(Fmt.weekdayName(hm.hoverDay))
+                  .arg(hm.hoverHour).arg(hm.hoverHour + 1).arg(Fmt.pts((hm.cells[hm.hoverDay] || [])[hm.hoverHour] || 0))
         }
     }
 }

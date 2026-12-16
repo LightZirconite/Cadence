@@ -117,7 +117,7 @@ Item {
                 const p50 = (chart.meter.forecast || {}).p50
                 if (p50 !== undefined) {
                     ctx.font = "600 11px Inter"
-                    const txt = p50 >= 100 ? "bloqué" : "\u2248 " + Fmt.pct(p50)
+                    const txt = p50 >= 100 ? qsTr("bloqué") : "\u2248 " + Fmt.pct(p50)
                     ctx.textAlign = "right"
                     ctx.lineWidth = 3.5
                     ctx.strokeStyle = C.css(Theme.surface, 0.9)
@@ -153,7 +153,7 @@ Item {
                 ctx.beginPath(); ctx.moveTo(xn, top - 4); ctx.lineTo(xn, bot); ctx.stroke()
                 ctx.fillStyle = C.css(Theme.text2)
                 ctx.textAlign = xn > W - 60 ? "right" : (xn < chart.padL + 40 ? "left" : "center")
-                ctx.fillText("maintenant", xn, top - 9)
+                ctx.fillText(qsTr("maintenant"), xn, top - 9)
                 const used = chart.meter.used_pct_est
                 if (used !== undefined) {
                     ctx.fillStyle = C.css(Theme.surface)
@@ -171,7 +171,7 @@ Item {
                 ctx.fillStyle = C.css(Theme.danger)
                 ctx.beginPath(); ctx.arc(xh, yh, 5, 0, 2 * Math.PI); ctx.fill()
                 ctx.font = "600 11px Inter"
-                const txt = "bloqué " + Fmt.weekday(f.hit_ts_p50) + " " + Fmt.time(f.hit_ts_p50)
+                const txt = qsTr("bloqué %1 %2").arg(Fmt.weekday(f.hit_ts_p50)).arg(Fmt.time(f.hit_ts_p50))
                 const tw = ctx.measureText(txt).width
                 ctx.textAlign = "left"
                 const tx = Math.min(xh + 10, W - chart.padR - tw)
@@ -252,11 +252,11 @@ Item {
             Text { text: chart.hv ? Fmt.dateTime(chart.ht) : ""; color: Theme.text; font.pixelSize: Theme.fsSmall; font.weight: Font.DemiBold }
             Repeater {
                 model: chart.hv ? [
-                    { k: "Mesuré", v: chart.hv.actual !== null ? Fmt.pct(chart.hv.actual, 1) : "" , c: chart.lineColor },
-                    { k: "Prévision", v: chart.hv.p50 !== null ? (chart.hv.p50 >= 100 ? "100 % (bloqué)" : "\u2248 " + Fmt.pct(chart.hv.p50)) : "", c: chart.fcColor },
-                    { k: "Probablement", v: chart.hv.p50 !== null ? "entre " + Fmt.pct(Math.min(chart.hv.p10, 100)) + " et " + (chart.hv.p90 > 100 ? "100 %" : Fmt.pct(chart.hv.p90)) : "", c: Theme.alpha(chart.fcColor, 0.4) },
-                    { k: "Rythme idéal", v: chart.detailed && chart.hv.ideal !== null ? Fmt.pct(chart.hv.ideal) : "", c: Theme.text2 },
-                    { k: "Semaine type", v: chart.detailed && chart.hv.typical !== null ? Fmt.pct(chart.hv.typical) : "", c: Theme.text3 }
+                    { k: qsTr("Mesuré"), v: chart.hv.actual !== null ? Fmt.pct(chart.hv.actual, 1) : "" , c: chart.lineColor },
+                    { k: qsTr("Prévision"), v: chart.hv.p50 !== null ? (chart.hv.p50 >= 100 ? qsTr("%1 (bloqué)").arg(Fmt.pct(100)) : "\u2248 " + Fmt.pct(chart.hv.p50)) : "", c: chart.fcColor },
+                    { k: qsTr("Probablement"), v: chart.hv.p50 !== null ? qsTr("entre %1 et %2").arg(Fmt.pct(Math.min(chart.hv.p10, 100))).arg(chart.hv.p90 > 100 ? Fmt.pct(100) : Fmt.pct(chart.hv.p90)) : "", c: Theme.alpha(chart.fcColor, 0.4) },
+                    { k: qsTr("Rythme idéal"), v: chart.detailed && chart.hv.ideal !== null ? Fmt.pct(chart.hv.ideal) : "", c: Theme.text2 },
+                    { k: qsTr("Semaine type"), v: chart.detailed && chart.hv.typical !== null ? Fmt.pct(chart.hv.typical) : "", c: Theme.text3 }
                 ].filter(r => r.v.length > 0) : []
                 delegate: Row {
                     required property var modelData

@@ -5,7 +5,7 @@
 use std::process::{Command, Stdio};
 
 use anyhow::Result;
-use cld_engine::{EngineInput, EngineOutput, MeterSample};
+use cld_engine::{tr, trs, EngineInput, EngineOutput, MeterSample};
 use rusqlite::Connection;
 
 use crate::config::Config;
@@ -73,26 +73,26 @@ pub fn evaluate(conn: &Connection, cfg: &Config, now: i64, input: &EngineInput, 
             if let Some(t) = n.threshold_values.iter().copied().filter(|t| used >= *t).fold(None, |m: Option<f64>, t| Some(m.map_or(t, |m| m.max(t)))) {
                 let tone = if t >= 95.0 { "danger" } else { "warn" };
                 let title = if t >= 100.0 {
-                    format!("{} : limite atteinte", mi.label)
+                    tr!("{} : limite atteinte", "{}: limit reached", mi.label)
                 } else {
-                    format!("{} : {} utilisés", mi.label, util::fmt_pct(t))
+                    tr!("{} : {} utilisés", "{}: {} used", mi.label, util::fmt_pct(t))
                 };
                 let reset = mo.map(|m| m.window_end).filter(|e| *e > now).or(mi.resets_at.filter(|e| *e > now));
                 let body = match reset {
-                    Some(e) => format!("{} actuellement · reset {} (dans {}).", util::fmt_pct(used), util::fmt_short_time_fr(e, &tz), util::fmt_duration_fr(e - now)),
-                    None => format!("{} actuellement.", util::fmt_pct(used)),
+                    Some(e) => tr!("{} actuellement · reset {} (dans {}).", "{} right now · resets {} (in {}).", util::fmt_pct(used), util::fmt_short_time_fr(e, &tz), util::fmt_duration_fr(e - now)),
+                    None => tr!("{} actuellement.", "{} right now.", util::fmt_pct(used)),
                 };
                 notes.push(Note { id: format!("threshold:{}:{}", mi.key, t), tone: tone.into(), title, body, key: format!("thr:{}:{}:{}", mi.key, wid, t) });
             }
         }
         if let Some(m) = mo {
             if n.p_hit && m.forecast.p_hit >= 0.5 && used < 100.0 {
-                let when = m.forecast.hit_ts_p50.map(|t| util::fmt_moment_fr(t, &tz, now)).unwrap_or_else(|| "avant le reset".into());
+                let when = m.forecast.hit_ts_p50.map(|t| util::fmt_moment_fr(t, &tz, now)).unwrap_or_else(|| trs!("avant le reset", "before the reset").into());
                 notes.push(Note {
                     id: format!("p_hit:{}", m.key),
                     tone: "warn".into(),
-                    title: format!("{} : limite probable", m.label),
-                    body: format!("100 % probablement atteint {when} si tu gardes ton rythme habituel."),
+                    title: tr!("{} : limite probable", "{}: limit likely", m.label),
+                    body: tr!("100 % probablement atteint {when} si tu gardes ton rythme habituel.", "100% likely reached {when} if you keep your usual pace."),
                     key: format!("phit:{}:{}", m.key, wid),
                 });
             }
@@ -104,8 +104,8 @@ pub fn evaluate(conn: &Connection, cfg: &Config, now: i64, input: &EngineInput, 
                     notes.push(Note {
                         id: format!("reset_reminder:{}:{h}", m.key),
                         tone: "opportunity".into(),
-                        title: format!("{} : reset dans {}", m.label, util::fmt_duration_fr(left)),
-                        body: format!("{:.0} points à utiliser avant {}.", m.forecast.waste_pts_p50, util::fmt_short_time_fr(m.window_end, &tz)),
+                        title: tr!("{} : reset dans {}", "{}: resets in {}", m.label, util::fmt_duration_fr(left)),
+                        body: tr!("{:.0} points à utiliser avant {}.", "{:.0} points to use before {}.", m.forecast.waste_pts_p50, util::fmt_short_time_fr(m.window_end, &tz)),
                         key: format!("rem:{}:{}:{h}", m.key, m.window_end),
                     });
                 }
@@ -120,23 +120,23 @@ pub fn evaluate(conn: &Connection, cfg: &Config, now: i64, input: &EngineInput, 
                 notes.push(Note {
                     id: format!("reset:{}", mi.key),
                     tone: "info".into(),
-                    title: format!("{} : quota réinitialisé", mi.label),
-                    body: format!("Nouvelle semaine. Prochain reset {}.", util::fmt_short_time_fr(m.window_end, &tz)),
+                    title: tr!("{} : quota réinitialisé", "{}: quota reset", mi.label),
+                    body: tr!("Nouvelle semaine. Prochain reset {}.", "New week. Next reset {}.", util::fmt_short_time_fr(m.window_end, &tz)),
                     key: format!("reset:{}:{}", mi.key, m.last_reset_ts),
                 });
             }
             // a limit reset used by hand, off the slot
             if let Some(r) = m.resets.last().filter(|r| now - r.ts <= 6 * 3600) {
                 let what = if r.kind == "scoped_reset" {
-                    format!("De {} à {} : {:.0} points rendus.", util::fmt_pct(r.from_pct), util::fmt_pct(r.to_pct), r.given_back_pts)
+                    tr!("De {} à {} : {:.0} points rendus.", "From {} to {}: {:.0} points given back.", util::fmt_pct(r.from_pct), util::fmt_pct(r.to_pct), r.given_back_pts)
                 } else {
-                    format!("De {} à {} : le compteur repart de zéro.", util::fmt_pct(r.from_pct), util::fmt_pct(r.to_pct))
+                    tr!("De {} à {} : le compteur repart de zéro.", "From {} to {}: the meter starts again from zero.", util::fmt_pct(r.from_pct), util::fmt_pct(r.to_pct))
                 };
                 notes.push(Note {
                     id: format!("limit_reset:{}", mi.key),
                     tone: "info".into(),
-                    title: format!("{} : reset utilisé", mi.label),
-                    body: format!("{what} Le reset de la semaine reste {}.", util::fmt_short_time_fr(m.window_end, &tz)),
+                    title: tr!("{} : reset utilisé", "{}: reset used", mi.label),
+                    body: tr!("{what} Le reset de la semaine reste {}.", "{what} The weekly reset stays {}.", util::fmt_short_time_fr(m.window_end, &tz)),
                     key: format!("limit_reset:{}:{}", mi.key, r.ts),
                 });
             }
@@ -175,13 +175,13 @@ pub fn evaluate(conn: &Connection, cfg: &Config, now: i64, input: &EngineInput, 
                 .live
                 .sessions
                 .first()
-                .map(|s| format!(" Session la plus gourmande : {} ({:.1} pts/h{}).", s.title, s.pts_per_h, if s.agents > 0 { format!(", {} agents", s.agents) } else { String::new() }))
+                .map(|s| tr!(" Session la plus gourmande : {} ({:.1} pts/h{}).", " Most demanding session: {} ({:.1} pts/h{}).", s.title, s.pts_per_h, if s.agents > 0 { format!(", {} agents", s.agents) } else { String::new() }))
                 .unwrap_or_default();
             notes.push(Note {
                 id: "burst".into(),
                 tone: "danger".into(),
-                title: format!("Forte consommation : {:.1} points en 10 min", pts),
-                body: format!("Le compteur hebdo grimpe vite.{who}"),
+                title: tr!("Forte consommation : {:.1} points en 10 min", "High consumption: {:.1} points in 10 min", pts),
+                body: tr!("Le compteur hebdo grimpe vite.{who}", "The weekly meter is climbing fast.{who}"),
                 key: format!("burst:{}", now / 60),
             });
         }

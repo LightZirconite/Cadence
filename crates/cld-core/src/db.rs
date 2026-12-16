@@ -105,9 +105,9 @@ pub const SCHEMA_VERSION: i64 = 5;
 
 pub fn open(path: &Path) -> Result<Connection> {
     if let Some(d) = path.parent() {
-        std::fs::create_dir_all(d).with_context(|| format!("création de {}", d.display()))?;
+        std::fs::create_dir_all(d).with_context(|| cld_engine::tr!("création de {}", "creating {}", d.display()))?;
     }
-    let conn = Connection::open(path).with_context(|| format!("ouverture de {}", path.display()))?;
+    let conn = Connection::open(path).with_context(|| cld_engine::tr!("ouverture de {}", "opening {}", path.display()))?;
     setup(&conn)?;
     Ok(conn)
 }

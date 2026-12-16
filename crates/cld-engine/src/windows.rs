@@ -376,8 +376,9 @@ pub(crate) fn build(m: &MeterInput, w: i64, now: i64, scoped: &[ScopedHint], war
             }
         }
         if stale_anchor {
-            warn.push(format!(
-                "{label} : l'heure de reset annoncée est dépassée et aucune mesure n'a suivi ; fenêtre avancée"
+            warn.push(tr!(
+                "{label} : l'heure de reset annoncée est dépassée et aucune mesure n'a suivi ; fenêtre avancée",
+                "{label}: the announced reset time has passed and no reading followed; window moved forward"
             ));
         }
     }
@@ -412,7 +413,10 @@ pub(crate) fn build(m: &MeterInput, w: i64, now: i64, scoped: &[ScopedHint], war
                 .collect();
             let phase = r_ref + crate::util::median(&devs).round() as i64;
             anchor = Some(phase + ((now - phase).div_euclid(w) + 1) * w);
-            warn.push(format!("{label} : heure de reset déduite des remises à zéro observées"));
+            warn.push(tr!(
+                "{label} : heure de reset déduite des remises à zéro observées",
+                "{label}: reset time inferred from the observed resets to zero"
+            ));
             // re-place resets whose exact time was unknown
             if let Some(a) = anchor {
                 for r in resets.iter_mut() {

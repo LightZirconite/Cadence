@@ -7,8 +7,10 @@
 //! Module map: `windows` (resets, segments), `curve` (hourly points, grid windows), `rates`
 //! (tokens to points), `regime`, `forecast` (analog ensemble), `pace`, `modes`, `plan`,
 //! `backtest` (accuracy, tuning), `grants` (limit resets held by the user), `advice` + `fmt_fr`
-//! (French texts), `engine` (orchestration).
+//! (texts, French or English per `lang`), `engine` (orchestration).
 
+#[macro_use]
+pub mod lang;
 pub mod types;
 
 mod advice;
@@ -46,7 +48,7 @@ pub fn compute(input: &EngineInput) -> EngineOutput {
             generated_at: input.now,
             engine_version: ENGINE_VERSION.to_string(),
             advice: advice::no_data(),
-            warnings: vec!["erreur interne du moteur : résultat vide".to_string()],
+            warnings: vec![trs!("erreur interne du moteur : résultat vide", "internal engine error: empty result").to_string()],
             ..Default::default()
         },
     }

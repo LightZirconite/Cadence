@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
+use cld_engine::{tr, trs};
 
 use crate::paths::{self, Paths};
 use crate::platform::LAUNCHD_LABEL;
@@ -82,11 +83,13 @@ fn read_kv(path: &Path) -> Option<HashMap<String, String>> {
 pub fn run(check: bool, enable_auto: bool, disable_auto: bool) -> Result<i32> {
     let script = update_script();
     if !script.is_file() {
-        bail!(
+        bail!(tr!(
             "mise à jour impossible : {} est absent (Cadence n'a pas été installé par install.sh).\n\
              Installer la dernière version, avec les mises à jour automatiques :\n  {INSTALL_COMMAND}",
+            "cannot update: {} is missing (Cadence was not installed by install.sh).\n\
+             Install the latest version, with automatic updates:\n  {INSTALL_COMMAND}",
             script.display()
-        );
+        ));
     }
     let flag = if enable_auto {
         "--enable-auto-update"
@@ -97,7 +100,7 @@ pub fn run(check: bool, enable_auto: bool, disable_auto: bool) -> Result<i32> {
     } else {
         "--update"
     };
-    let status = std::process::Command::new("bash").arg(&script).arg(flag).status().context("lancement de bash")?;
+    let status = std::process::Command::new("bash").arg(&script).arg(flag).status().context(trs!("lancement de bash", "starting bash"))?;
     Ok(status.code().unwrap_or(1))
 }
 
@@ -118,62 +121,77 @@ const STALE_AFTER: i64 = 3 * 86_400;
 fn status_from(conf: Option<&HashMap<String, String>>, state: Option<&HashMap<String, String>>, scheduled: bool, now: i64) -> Status {
     let info = |detail: String| Status { ok: true, detail, fix: String::new() };
     let Some(conf) = conf else {
-        return info("non installées : Cadence n'a pas été installé par install.sh".into());
+        return info(trs!("non installées : Cadence n'a pas été installé par install.sh", "not installed: Cadence was not installed by install.sh").into());
     };
     let get = |k: &str| conf.get(k).map(String::as_str).unwrap_or("");
     let version = get("VERSION");
     if get("CHANNEL") == "dev" || get("CHANNEL").is_empty() {
         let dir = get("SOURCE_DIR");
-        return info(format!(
+        return info(tr!(
             "version {version} installée depuis une copie de travail{} : pas de mise à jour automatique (git pull, puis packaging/install.sh)",
+            "version {version} installed from a working copy{}: no automatic update (git pull, then packaging/install.sh)",
             if dir.is_empty() { String::new() } else { format!(" ({dir})") }
         ));
     }
     if get("AUTO_UPDATE") == "0" {
         return info(if scheduled {
-            format!("désactivées · version {version} · « cld update » met à jour, « cld update --enable-auto » les réactive")
+            tr!(
+                "désactivées · version {version} · « cld update » met à jour, « cld update --enable-auto » les réactive",
+                "disabled · version {version} · \"cld update\" updates, \"cld update --enable-auto\" turns them back on"
+            )
         } else {
-            format!("désactivées · version {version} · « cld update » met à jour (installé sans vérification quotidienne : --no-service ou --no-auto-update)")
+            tr!(
+                "désactivées · version {version} · « cld update » met à jour (installé sans vérification quotidienne : --no-service ou --no-auto-update)",
+                "disabled · version {version} · \"cld update\" updates (installed without the daily check: --no-service or --no-auto-update)"
+            )
         });
     }
     if !scheduled {
         return Status {
             ok: false,
-            detail: format!("version {version} · la vérification quotidienne n'est pas programmée"),
-            fix: format!("Réinstaller pour la programmer : {INSTALL_COMMAND}"),
+            detail: tr!("version {version} · la vérification quotidienne n'est pas programmée", "version {version} · the daily check is not scheduled"),
+            fix: tr!("Réinstaller pour la programmer : {INSTALL_COMMAND}", "Reinstall to schedule it: {INSTALL_COMMAND}"),
         };
     }
     let st = |k: &str| state.and_then(|s| s.get(k)).map(String::as_str).unwrap_or("");
     let ts = |k: &str| st(k).parse::<i64>().unwrap_or(0);
-    let age = |t: i64| format!("il y a {}", util::fmt_duration_fr(now - t));
+    let age = |t: i64| tr!("il y a {}", "{} ago", util::fmt_duration_fr(now - t));
     let (last_check, last_ok) = (ts("last_check"), ts("last_ok"));
     let latest = st("latest");
     let found = match st("result") {
-        "updated" => format!("mise à jour vers {latest} faite"),
-        "available" => format!("version {latest} disponible"),
-        "installed" | "current" => "à jour".to_string(),
-        "error" => format!("échec : {}", if st("error").is_empty() { "raison inconnue" } else { st("error") }),
+        "updated" => tr!("mise à jour vers {latest} faite", "updated to {latest}"),
+        "available" => tr!("version {latest} disponible", "version {latest} available"),
+        "installed" | "current" => trs!("à jour", "up to date").to_string(),
+        "error" => tr!("échec : {}", "failed: {}", if st("error").is_empty() { trs!("raison inconnue", "unknown reason") } else { st("error") }),
         _ => String::new(),
     };
     if last_ok > 0 && now - last_ok < STALE_AFTER {
         let when = if last_check > last_ok {
-            format!("dernière vérification réussie {} ; celle d'{} ({found})", age(last_ok), age(last_check))
+            tr!("dernière vérification réussie {} ; celle d'{} ({found})", "last successful check {}; latest attempt {} ({found})", age(last_ok), age(last_check))
         } else {
-            format!("dernière vérification {} ({found})", age(last_check))
+            tr!("dernière vérification {} ({found})", "last check {} ({found})", age(last_check))
         };
-        return info(format!("actives · version {version} · {when}"));
+        return info(tr!("actives · version {version} · {when}", "active · version {version} · {when}"));
     }
     Status {
         ok: false,
         detail: if last_check > 0 {
-            format!("version {version} · aucune vérification réussie depuis {} · dernière tentative {} ({found})", if last_ok > 0 { age(last_ok) } else { "l'installation".into() }, age(last_check))
+            tr!(
+                "version {version} · aucune vérification réussie depuis {} · dernière tentative {} ({found})",
+                "version {version} · no successful check since {} · last attempt {} ({found})",
+                if last_ok > 0 { age(last_ok) } else { trs!("l'installation", "installation").into() },
+                age(last_check)
+            )
         } else {
-            format!("version {version} · jamais vérifiées")
+            tr!("version {version} · jamais vérifiées", "version {version} · never checked")
         },
         fix: if cfg!(target_os = "macos") {
-            format!("Lancer « cld update » pour voir l'erreur ; journal : ~/.local/state/cld-help/update.log ; agent : launchctl print gui/$(id -u)/{LAUNCHD_LABEL}.update")
+            tr!(
+                "Lancer « cld update » pour voir l'erreur ; journal : ~/.local/state/cld-help/update.log ; agent : launchctl print gui/$(id -u)/{LAUNCHD_LABEL}.update",
+                "Run \"cld update\" to see the error; log: ~/.local/state/cld-help/update.log; agent: launchctl print gui/$(id -u)/{LAUNCHD_LABEL}.update"
+            )
         } else {
-            "Lancer « cld update » pour voir l'erreur ; journal : journalctl --user -u cld-help-update -n 30".into()
+            trs!("Lancer « cld update » pour voir l'erreur ; journal : journalctl --user -u cld-help-update -n 30", "Run \"cld update\" to see the error; log: journalctl --user -u cld-help-update -n 30").into()
         },
     }
 }

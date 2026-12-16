@@ -95,7 +95,7 @@ fn planned_day<'a>(m: &MeterG<'a>, at: Option<i64>) -> Option<&'a DayPlan> {
 /// "aujourd'hui", "samedi".
 fn day_word(d: &DayPlan, tz: &Tz) -> String {
     if d.when == "today" {
-        "aujourd'hui".into()
+        trs!("aujourd'hui", "today").into()
     } else {
         fmt_fr::weekday(tz.local(d.start).wd).into()
     }
@@ -131,14 +131,14 @@ fn hit_clause(m: &MeterG, tz: &Tz, now: i64) -> String {
     match m.forecast.hit_ts_p50 {
         Some(t) => {
             let (d, h) = fmt_fr::day_and_hour(tz, t, now);
-            format!(" (prévu {d} vers {h})")
+            tr!(" (prévu {d} vers {h})", " (expected {d} around {h})")
         }
         None => String::new(),
     }
 }
 
 fn expiry_clause(x: Option<i64>, tz: &Tz) -> String {
-    x.map(|x| format!(" Il expire {}.", fmt_fr::absolute(tz, x))).unwrap_or_default()
+    x.map(|x| tr!(" Il expire {}.", " It expires {}.", fmt_fr::absolute(tz, x))).unwrap_or_default()
 }
 
 /// "Avec lui : 133 points d'ici le reset, environ 31 par jour." A weekly reset used at 100 %
@@ -155,7 +155,12 @@ fn with_it(m: &MeterG, now: i64) -> String {
     } else {
         with / m.pace.days_remaining.max(1.0)
     };
-    format!(" Avec lui : {} d'ici le reset de la semaine, environ {} par jour.", fmt_fr::points(with), amount(per_day))
+    tr!(
+        " Avec lui : {} d'ici le reset de la semaine, environ {} par jour.",
+        " With it: {} until the weekly reset, about {} per day.",
+        fmt_fr::points(with),
+        amount(per_day)
+    )
 }
 
 struct Verdict {
@@ -187,13 +192,32 @@ fn weekly(m: &MeterG, all: &[MeterG], x: Option<i64>, planned_at: Option<i64>, t
         plan: None,
     };
     let nb = fmt_fr::NBSP;
-    let at_limit = format!("à garder pour quand tu atteins 100{nb}%");
+    let pc = fmt_fr::pct_sign();
+    let at_limit = tr!("à garder pour quand tu atteins 100{pc}", "to keep for when you hit 100{pc}");
     if m.u >= 99.5 {
         if m.end - now <= TOO_LATE_S && !expires_first {
             let slot = fmt_fr::relative(m.end - now);
-            return v("hold", 3, "à garder pour la semaine suivante".into(), format!("La semaine repart de zéro {slot} : garde ton reset pour la suivante."), None);
+            return v(
+                "hold",
+                3,
+                trs!("à garder pour la semaine suivante", "to keep for next week").into(),
+                tr!(
+                    "La semaine repart de zéro {slot} : garde ton reset pour la suivante.",
+                    "The week starts over {slot}: keep your reset for the next one."
+                ),
+                None,
+            );
         }
-        return v("now", 0, "à utiliser maintenant".into(), format!("Tu es à 100{nb}% : utilise-le maintenant, le compteur repart de zéro."), x);
+        return v(
+            "now",
+            0,
+            trs!("à utiliser maintenant", "to use now").into(),
+            tr!(
+                "Tu es à 100{pc} : utilise-le maintenant, le compteur repart de zéro.",
+                "You are at 100{pc}: use it now, the meter starts over from zero."
+            ),
+            x,
+        );
     }
     if let Some(x) = x.filter(|x| *x - now <= LAST_CALL_S) {
         let rel = fmt_fr::relative(x - now);
@@ -201,12 +225,25 @@ fn weekly(m: &MeterG, all: &[MeterG], x: Option<i64>, planned_at: Option<i64>, t
             v(
                 "now",
                 0,
-                format!("à utiliser maintenant, il expire {rel}"),
-                format!("Il expire {rel} : utilise-le maintenant, il te rend {}. Sinon il est perdu.", fmt_fr::points(m.u)),
+                tr!("à utiliser maintenant, il expire {rel}", "to use now, it expires {rel}"),
+                tr!(
+                    "Il expire {rel} : utilise-le maintenant, il te rend {}. Sinon il est perdu.",
+                    "It expires {rel}: use it now, it gives you back {}. Otherwise it is lost.",
+                    fmt_fr::points(m.u)
+                ),
                 Some(x),
             )
         } else {
-            v("hold", 3, format!("expire {rel}, sans effet"), format!("Il expire {rel} et le compteur est presque vide : il ne te rendrait rien."), Some(x))
+            v(
+                "hold",
+                3,
+                tr!("expire {rel}, sans effet", "expires {rel}, no effect"),
+                tr!(
+                    "Il expire {rel} et le compteur est presque vide : il ne te rendrait rien.",
+                    "It expires {rel} and the meter is almost empty: it would give you nothing back."
+                ),
+                Some(x),
+            )
         };
     }
     // The user chose a day: say what the reset brings and loses there, and name a better day.
@@ -218,8 +255,12 @@ fn weekly(m: &MeterG, all: &[MeterG], x: Option<i64>, planned_at: Option<i64>, t
             let mut out = v(
                 "soon",
                 1,
-                format!("prévu {word}, après son expiration"),
-                format!("Tu l'as prévu {word}, mais il expire {} : avance-le.", fmt_fr::absolute(tz, x)),
+                tr!("prévu {word}, après son expiration", "planned {word}, after it expires"),
+                tr!(
+                    "Tu l'as prévu {word}, mais il expire {} : avance-le.",
+                    "You planned it for {word}, but it expires {}: move it earlier.",
+                    fmt_fr::absolute(tz, x)
+                ),
                 Some(x),
             );
             out.planned_at = Some(day.start);
@@ -240,39 +281,57 @@ fn weekly(m: &MeterG, all: &[MeterG], x: Option<i64>, planned_at: Option<i64>, t
         let useless = g.gain < 10.0 && better.is_none();
         let exp = expiry_clause(x, tz);
         let mut advice = if useless {
-            format!(
-                "Prévu {word} : il ne t'apporterait presque rien cette semaine, il ne reste pas assez de temps pour consommer ce qu'il rend. Garde-le pour une semaine plus chargée.{exp}"
+            tr!(
+                "Prévu {word} : il ne t'apporterait presque rien cette semaine, il ne reste pas assez de temps pour consommer ce qu'il rend. Garde-le pour une semaine plus chargée.{exp}",
+                "Planned {word}: it would bring you almost nothing this week, there is not enough time left to use what it gives back. Keep it for a busier week.{exp}"
             )
         } else {
             let mut s = if today {
-                format!(
-                    "Prévu aujourd'hui : utilise-le quand ton compteur atteint 100{nb}%, ce soir au plus tard. Jusqu'à {} de plus à consommer avant le reset de la semaine.",
+                tr!(
+                    "Prévu aujourd'hui : utilise-le quand ton compteur atteint 100{pc}, ce soir au plus tard. Jusqu'à {} de plus à consommer avant le reset de la semaine.",
+                    "Planned today: use it when your meter reaches 100{pc}, tonight at the latest. Up to {} more to use before the weekly reset.",
                     fmt_fr::points(g.gain)
                 )
             } else {
-                format!("Prévu {word} : jusqu'à {} de plus à consommer avant le reset de la semaine.", fmt_fr::points(g.gain))
+                tr!(
+                    "Prévu {word} : jusqu'à {} de plus à consommer avant le reset de la semaine.",
+                    "Planned {word}: up to {} more to use before the weekly reset.",
+                    fmt_fr::points(g.gain)
+                )
             };
             if g.then < 90.0 {
-                let when = if today { "ce soir" } else { "à ce moment-là" };
-                s.push_str(&format!(" Ton compteur ne sera que vers {} {when}, même en poussant : le reste est perdu.", pct(g.then)));
+                let when = if today { trs!("ce soir", "tonight") } else { trs!("à ce moment-là", "by then") };
+                s.push_str(&tr!(
+                    " Ton compteur ne sera que vers {} {when}, même en poussant : le reste est perdu.",
+                    " Your meter will only be around {} {when}, even if you push: the rest is lost.",
+                    pct(g.then)
+                ));
             }
             if g.after < 90.0 {
-                s.push_str(&format!(" Après lui, il reste le temps d'utiliser environ {}.", fmt_fr::points(g.after)));
+                s.push_str(&tr!(
+                    " Après lui, il reste le temps d'utiliser environ {}.",
+                    " After it, there is time to use about {}.",
+                    fmt_fr::points(g.after)
+                ));
             }
             if let Some((bg, bd)) = better {
-                s.push_str(&format!(" Meilleur jour : {} (jusqu'à {}).", day_word(bd, tz), fmt_fr::points(bg)));
+                s.push_str(&tr!(" Meilleur jour : {} (jusqu'à {}).", " Best day: {} (up to {}).", day_word(bd, tz), fmt_fr::points(bg)));
             }
             s
         };
         if m.forecast.hit_ts_p50.is_some_and(|t| t < at) {
-            advice.push_str(&format!(" À ton rythme tu atteins 100{nb}%{} avant ce jour : utilise-le à ce moment-là.", hit_clause(m, tz, now)));
+            advice.push_str(&tr!(
+                " À ton rythme tu atteins 100{pc}{} avant ce jour : utilise-le à ce moment-là.",
+                " At your pace you reach 100{pc}{} before that day: use it then.",
+                hit_clause(m, tz, now)
+            ));
         }
         let summary = if useless {
-            format!("prévu {word} : presque sans effet")
+            tr!("prévu {word} : presque sans effet", "planned {word}: almost no effect")
         } else {
-            let mut s = format!("prévu {word} : jusqu'à +{}{nb}pts", amount(g.gain));
+            let mut s = tr!("prévu {word} : jusqu'à +{}{nb}pts", "planned {word}: up to +{}{nb}pts", amount(g.gain));
             if let Some((_, bd)) = better {
-                s.push_str(&format!(", {} serait mieux", day_word(bd, tz)));
+                s.push_str(&tr!(", {} serait mieux", ", {} would be better", day_word(bd, tz)));
             }
             s
         };
@@ -295,17 +354,23 @@ fn weekly(m: &MeterG, all: &[MeterG], x: Option<i64>, planned_at: Option<i64>, t
         let later = projected(m.fan, x, m.u);
         let at_hit = if m.forecast.hit_ts_p50.is_some_and(|t| t < x) { hit_clause(m, tz, now) } else { String::new() };
         let gain = if later >= m.u + 3.0 {
-            format!("il te rendrait {} maintenant, environ {} si tu attends", fmt_fr::points(m.u), amount(later))
+            tr!(
+                "il te rendrait {} maintenant, environ {} si tu attends",
+                "it would give you back {} now, about {} if you wait",
+                fmt_fr::points(m.u),
+                amount(later)
+            )
         } else {
-            format!("il te rendrait {}", fmt_fr::points(m.u))
+            tr!("il te rendrait {}", "it would give you back {}", fmt_fr::points(m.u))
         };
         let when = fmt_fr::absolute(tz, x);
         return v(
             "soon",
             1,
-            format!("à utiliser avant {when}"),
-            format!(
-                "Il expire {when}, avant le reset de la semaine. Utilise-le dès que tu atteins 100{nb}%{at_hit}, au plus tard juste avant son expiration : {gain}.{}",
+            tr!("à utiliser avant {when}", "to use before {when}"),
+            tr!(
+                "Il expire {when}, avant le reset de la semaine. Utilise-le dès que tu atteins 100{pc}{at_hit}, au plus tard juste avant son expiration : {gain}.{}",
+                "It expires {when}, before the weekly reset. Use it as soon as you reach 100{pc}{at_hit}, at the latest just before it expires: {gain}.{}",
                 with_it(m, now)
             ),
             Some(x),
@@ -317,7 +382,12 @@ fn weekly(m: &MeterG, all: &[MeterG], x: Option<i64>, planned_at: Option<i64>, t
             "hold",
             2,
             at_limit,
-            format!("Garde-le pour le moment où tu atteins 100{nb}%{} : il te rendra toute la semaine.{}{exp}", hit_clause(m, tz, now), with_it(m, now)),
+            tr!(
+                "Garde-le pour le moment où tu atteins 100{pc}{} : il te rendra toute la semaine.{}{exp}",
+                "Keep it for when you reach 100{pc}{}: it will give you back the whole week.{}{exp}",
+                hit_clause(m, tz, now),
+                with_it(m, now)
+            ),
             None,
         );
     }
@@ -326,20 +396,31 @@ fn weekly(m: &MeterG, all: &[MeterG], x: Option<i64>, planned_at: Option<i64>, t
             "hold",
             2,
             at_limit,
-            format!(
-                "Garde-le : si tu atteins 100{nb}% cette semaine ({} de risque), utilise-le à ce moment-là.{exp}",
+            tr!(
+                "Garde-le : si tu atteins 100{pc} cette semaine ({} de risque), utilise-le à ce moment-là.{exp}",
+                "Keep it: if you reach 100{pc} this week ({} risk), use it then.{exp}",
                 pct((m.forecast.p_hit * 100.0).round())
             ),
             None,
         );
     }
-    v("hold", 3, "à garder".into(), format!("Rien ne presse : garde-le pour une semaine où tu atteins la limite.{exp}"), None)
+    v(
+        "hold",
+        3,
+        trs!("à garder", "to keep").into(),
+        tr!(
+            "Rien ne presse : garde-le pour une semaine où tu atteins la limite.{exp}",
+            "No rush: keep it for a week when you reach the limit.{exp}"
+        ),
+        None,
+    )
 }
 
 fn scoped(fam: &str, all: &[MeterG], x: Option<i64>, planned_at: Option<i64>, tz: &Tz, now: i64) -> Verdict {
     let name = fmt_fr::family_name(fam);
     let key = format!("weekly_scoped:{fam}");
     let nb = fmt_fr::NBSP;
+    let pc = fmt_fr::pct_sign();
     let Some(s) = all.iter().find(|m| m.key == key && m.observed) else {
         // The meter is not measured: the worth of the reset is unknown, only its deadline is.
         let (action, rank, summary, advice) = match x {
@@ -348,17 +429,32 @@ fn scoped(fam: &str, all: &[MeterG], x: Option<i64>, planned_at: Option<i64>, tz
                 (
                     "now",
                     0,
-                    format!("à utiliser maintenant, il expire {rel}"),
-                    format!("Il expire {rel} : utilise-le maintenant si tu as utilisé {name} cette semaine (compteur {name} non mesuré)."),
+                    tr!("à utiliser maintenant, il expire {rel}", "to use now, it expires {rel}"),
+                    tr!(
+                        "Il expire {rel} : utilise-le maintenant si tu as utilisé {name} cette semaine (compteur {name} non mesuré).",
+                        "It expires {rel}: use it now if you used {name} this week ({name} meter not measured)."
+                    ),
                 )
             }
             Some(x) => (
                 "hold",
                 3,
-                "compteur non mesuré".to_string(),
-                format!("Compteur {name} non mesuré : Cadence ne sait pas ce qu'il rendrait. Il expire {}.", fmt_fr::absolute(tz, x)),
+                trs!("compteur non mesuré", "meter not measured").to_string(),
+                tr!(
+                    "Compteur {name} non mesuré : Cadence ne sait pas ce qu'il rendrait. Il expire {}.",
+                    "{name} meter not measured: Cadence does not know what it would give back. It expires {}.",
+                    fmt_fr::absolute(tz, x)
+                ),
             ),
-            None => ("hold", 3, "compteur non mesuré".to_string(), format!("Compteur {name} non mesuré : Cadence ne sait pas ce qu'il rendrait.")),
+            None => (
+                "hold",
+                3,
+                trs!("compteur non mesuré", "meter not measured").to_string(),
+                tr!(
+                    "Compteur {name} non mesuré : Cadence ne sait pas ce qu'il rendrait.",
+                    "{name} meter not measured: Cadence does not know what it would give back."
+                ),
+            ),
         };
         return Verdict { action, summary, advice, use_by: x.filter(|_| action == "now"), gives_back: Vec::new(), rank, planned_at: None, plan: None };
     };
@@ -380,10 +476,14 @@ fn scoped(fam: &str, all: &[MeterG], x: Option<i64>, planned_at: Option<i64>, tz
         plan: None,
     };
     let worth = match back_parent {
-        Some(b) => format!("il remet le compteur {name} à zéro et rend {} à la semaine", fmt_fr::points(b)),
-        None => format!("il remet le compteur {name} à zéro"),
+        Some(b) => tr!(
+            "il remet le compteur {name} à zéro et rend {} à la semaine",
+            "it resets the {name} meter to zero and gives {} back to the week",
+            fmt_fr::points(b)
+        ),
+        None => tr!("il remet le compteur {name} à zéro", "it resets the {name} meter to zero"),
     };
-    let at_limit = format!("à garder pour quand {name} atteint 100{nb}%");
+    let at_limit = tr!("à garder pour quand {name} atteint 100{pc}", "to keep for when {name} hits 100{pc}");
     let expires_first = x.is_some_and(|x| x <= s.end);
     let parent_full = parent.is_some_and(|p| p.u >= 99.5) && back_parent.is_some_and(|b| b >= WORTH_PTS);
     if s.u >= 99.5 || parent_full {
@@ -391,20 +491,52 @@ fn scoped(fam: &str, all: &[MeterG], x: Option<i64>, planned_at: Option<i64>, tz
             return v(
                 "hold",
                 3,
-                "à garder pour la semaine suivante".into(),
-                format!("La semaine repart de zéro {} : garde ton reset {name} pour la suivante.", fmt_fr::relative(s.end - now)),
+                trs!("à garder pour la semaine suivante", "to keep for next week").into(),
+                tr!(
+                    "La semaine repart de zéro {} : garde ton reset {name} pour la suivante.",
+                    "The week starts over {}: keep your {name} reset for the next one.",
+                    fmt_fr::relative(s.end - now)
+                ),
                 None,
             );
         }
-        let what = if s.u >= 99.5 { format!("{name} est à 100{nb}%") } else { format!("Tu es à 100{nb}%") };
-        return v("now", 0, "à utiliser maintenant".into(), format!("{what} : utilise-le maintenant, {worth}."), x);
+        let what = if s.u >= 99.5 {
+            tr!("{name} est à 100{pc}", "{name} is at 100{pc}")
+        } else {
+            tr!("Tu es à 100{pc}", "You are at 100{pc}")
+        };
+        return v(
+            "now",
+            0,
+            trs!("à utiliser maintenant", "to use now").into(),
+            tr!("{what} : utilise-le maintenant, {worth}.", "{what}: use it now, {worth}."),
+            x,
+        );
     }
     if let Some(x) = x.filter(|x| *x - now <= LAST_CALL_S) {
         let rel = fmt_fr::relative(x - now);
         return if s.u >= WORTH_PTS {
-            v("now", 0, format!("à utiliser maintenant, il expire {rel}"), format!("Il expire {rel} : utilise-le maintenant, {worth}. Sinon il est perdu."), Some(x))
+            v(
+                "now",
+                0,
+                tr!("à utiliser maintenant, il expire {rel}", "to use now, it expires {rel}"),
+                tr!(
+                    "Il expire {rel} : utilise-le maintenant, {worth}. Sinon il est perdu.",
+                    "It expires {rel}: use it now, {worth}. Otherwise it is lost."
+                ),
+                Some(x),
+            )
         } else {
-            v("hold", 3, format!("expire {rel}, sans effet"), format!("Il expire {rel} et tu n'as presque pas utilisé {name} : il ne te rendrait rien."), Some(x))
+            v(
+                "hold",
+                3,
+                tr!("expire {rel}, sans effet", "expires {rel}, no effect"),
+                tr!(
+                    "Il expire {rel} et tu n'as presque pas utilisé {name} : il ne te rendrait rien.",
+                    "It expires {rel} and you have barely used {name}: it would give you nothing back."
+                ),
+                Some(x),
+            )
         };
     }
     // The user chose a day: what it gives back then, and whether there is time left to use it.
@@ -415,8 +547,12 @@ fn scoped(fam: &str, all: &[MeterG], x: Option<i64>, planned_at: Option<i64>, tz
             let mut out = v(
                 "soon",
                 1,
-                format!("prévu {word}, après son expiration"),
-                format!("Tu l'as prévu {word}, mais il expire {} : avance-le.", fmt_fr::absolute(tz, x)),
+                tr!("prévu {word}, après son expiration", "planned {word}, after it expires"),
+                tr!(
+                    "Tu l'as prévu {word}, mais il expire {} : avance-le.",
+                    "You planned it for {word}, but it expires {}: move it earlier.",
+                    fmt_fr::absolute(tz, x)
+                ),
                 Some(x),
             );
             out.planned_at = Some(day.start);
@@ -427,19 +563,31 @@ fn scoped(fam: &str, all: &[MeterG], x: Option<i64>, planned_at: Option<i64>, tz
         let back = share.map(|sh| sh * then).unwrap_or(0.0);
         let after = parent.map(|p| (p.c_week * (1.0 - pace::at(p.a0, ((at - p.start) as f64 / 3600.0).max(p.x_h))).max(0.0)).min(100.0));
         let gain = after.map(|a| back.min(a)).unwrap_or(back);
-        let mut advice = format!(
+        let mut advice = tr!(
             "Prévu {word} : {name} sera vers {} à ton rythme, il rendra environ {} à la semaine.",
+            "Planned {word}: {name} will be around {} at your pace, it will give about {} back to the week.",
             pct(then),
             fmt_fr::points(back)
         );
         if let Some(a) = after.filter(|a| *a < back - 5.0) {
-            advice.push_str(&format!(" Il ne restera le temps d'en utiliser qu'environ {}.", fmt_fr::points(a)));
+            advice.push_str(&tr!(
+                " Il ne restera le temps d'en utiliser qu'environ {}.",
+                " There will only be time to use about {}.",
+                fmt_fr::points(a)
+            ));
         }
         if then < 30.0 {
-            advice.push_str(&format!(" Plus {name} est haut quand tu l'utilises, plus il rend."));
+            advice.push_str(&tr!(
+                " Plus {name} est haut quand tu l'utilises, plus il rend.",
+                " The higher {name} is when you use it, the more it gives back."
+            ));
         }
         let poor = gain < 5.0;
-        let summary = if poor { format!("prévu {word} : presque sans effet") } else { format!("prévu {word} : environ +{}{nb}pts", amount(gain)) };
+        let summary = if poor {
+            tr!("prévu {word} : presque sans effet", "planned {word}: almost no effect")
+        } else {
+            tr!("prévu {word} : environ +{}{nb}pts", "planned {word}: about +{}{nb}pts", amount(gain))
+        };
         let mut out = v("planned", if poor { 1 } else { 2 }, summary, advice, None);
         out.planned_at = Some(day.start);
         out.plan = Some(GrantPlan {
@@ -459,25 +607,57 @@ fn scoped(fam: &str, all: &[MeterG], x: Option<i64>, planned_at: Option<i64>, tz
         return v(
             "soon",
             1,
-            format!("à utiliser avant {when}"),
-            format!("Il expire {when}, avant le reset de la semaine. Utilise-le avant, quand {name} est au plus haut : aujourd'hui {worth}."),
+            tr!("à utiliser avant {when}", "to use before {when}"),
+            tr!(
+                "Il expire {when}, avant le reset de la semaine. Utilise-le avant, quand {name} est au plus haut : aujourd'hui {worth}.",
+                "It expires {when}, before the weekly reset. Use it before then, when {name} is at its highest: today {worth}."
+            ),
             Some(x),
         );
     }
     let exp = expiry_clause(x, tz);
     if s.forecast.p_hit >= 0.5 {
-        return v("hold", 2, at_limit, format!("Garde-le pour le moment où {name} atteint 100{nb}%{}.{exp}", hit_clause(s, tz, now)), None);
+        return v(
+            "hold",
+            2,
+            at_limit,
+            tr!(
+                "Garde-le pour le moment où {name} atteint 100{pc}{}.{exp}",
+                "Keep it for when {name} reaches 100{pc}{}.{exp}",
+                hit_clause(s, tz, now)
+            ),
+            None,
+        );
     }
     if s.u >= 60.0 {
-        return v("hold", 2, at_limit, format!("{name} est déjà à {} : garde-le pour le moment où il atteint 100{nb}%.{exp}", pct(s.u)), None);
+        return v(
+            "hold",
+            2,
+            at_limit,
+            tr!(
+                "{name} est déjà à {} : garde-le pour le moment où il atteint 100{pc}.{exp}",
+                "{name} is already at {}: keep it for when it reaches 100{pc}.{exp}",
+                pct(s.u)
+            ),
+            None,
+        );
     }
-    v("hold", 3, "à garder".into(), format!("Rien ne presse : garde-le pour une semaine où {name} atteint la limite.{exp}"), None)
+    v(
+        "hold",
+        3,
+        trs!("à garder", "to keep").into(),
+        tr!(
+            "Rien ne presse : garde-le pour une semaine où {name} atteint la limite.{exp}",
+            "No rush: keep it for a week when {name} reaches the limit.{exp}"
+        ),
+        None,
+    )
 }
 
 fn label_of(kind: &str) -> String {
     match family_of(kind) {
         Some(f) => format!("Reset {}", fmt_fr::family_name(f)),
-        None => "Reset hebdomadaire".into(),
+        None => trs!("Reset hebdomadaire", "Weekly reset").into(),
     }
 }
 
@@ -495,8 +675,12 @@ pub(crate) fn advise(meters: &[MeterG], grants: &[ResetGrant], tz: &Tz, now: i64
             (None, Some(p)) => weekly(p, meters, x, g.planned_at, tz, now),
             (None, None) => Verdict {
                 action: "hold",
-                summary: "à garder".into(),
-                advice: format!("Pas encore de mesure du quota : Cadence dira quand l'utiliser.{}", expiry_clause(x, tz)),
+                summary: trs!("à garder", "to keep").into(),
+                advice: tr!(
+                    "Pas encore de mesure du quota : Cadence dira quand l'utiliser.{}",
+                    "No quota reading yet: Cadence will tell you when to use it.{}",
+                    expiry_clause(x, tz)
+                ),
                 use_by: None,
                 gives_back: Vec::new(),
                 rank: 3,
@@ -507,7 +691,11 @@ pub(crate) fn advise(meters: &[MeterG], grants: &[ResetGrant], tz: &Tz, now: i64
         // planned for a later week: nothing to compute yet
         if let (None, Some(t), Some(p)) = (&v.plan, g.planned_at, primary) {
             if t >= p.end && x.is_none_or(|x| x > t) {
-                v.advice.push_str(&format!(" Prévu {} : le calcul se fera quand cette semaine-là aura commencé.", fmt_fr::day_long(tz, t)));
+                v.advice.push_str(&tr!(
+                    " Prévu {} : le calcul se fera quand cette semaine-là aura commencé.",
+                    " Planned {}: the calculation will be done once that week has started.",
+                    fmt_fr::day_long(tz, t)
+                ));
                 v.planned_at = Some(t);
             }
         }
@@ -536,8 +724,8 @@ pub(crate) fn advise(meters: &[MeterG], grants: &[ResetGrant], tz: &Tz, now: i64
         Some(_) => {
             let n = rows.len();
             let soonest = rows.iter().filter_map(|(_, g)| g.expires_at).min();
-            let exp = soonest.map(|x| format!(", le premier expire {}", fmt_fr::absolute(tz, x))).unwrap_or_default();
-            format!("{n} reset{} en réserve{exp}", if n > 1 { "s" } else { "" })
+            let exp = soonest.map(|x| tr!(", le premier expire {}", ", the first expires {}", fmt_fr::absolute(tz, x))).unwrap_or_default();
+            tr!("{n} reset{} en réserve{exp}", "{n} reset{} in reserve{exp}", if n > 1 { "s" } else { "" })
         }
     };
     ResetsOutput { grants: rows.into_iter().map(|r| r.1).collect(), headline }
@@ -557,10 +745,15 @@ pub(crate) fn amend(advice: &mut Advice, resets: &ResetsOutput) {
         ("no_data", _) => return,
         // the user planned it on a day: the prognosis of that day comes first
         (_, "planned") => format!("{} {}", g.label, g.summary),
-        ("limit_reached", "now") => format!("{} en réserve : {} (Réglages > Utilisation, dans Claude)", g.label, g.summary),
+        ("limit_reached", "now") => tr!(
+            "{} en réserve : {} (Réglages > Utilisation, dans Claude)",
+            "{} in reserve: {} (Settings > Usage, in Claude)",
+            g.label,
+            g.summary
+        ),
         ("limit_reached", _) => return,
-        ("will_hit" | "may_hit", _) => format!("{} en réserve : {}", g.label, g.summary),
-        (_, "now" | "soon") => format!("{} en réserve : {}", g.label, g.summary),
+        ("will_hit" | "may_hit", _) => tr!("{} en réserve : {}", "{} in reserve: {}", g.label, g.summary),
+        (_, "now" | "soon") => tr!("{} en réserve : {}", "{} in reserve: {}", g.label, g.summary),
         _ => return,
     };
     if advice.code == "will_hit" && advice.tone == "danger" {

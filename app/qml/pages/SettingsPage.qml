@@ -14,8 +14,8 @@ Page {
     readonly property var plans: cfg.plans || ({})
     readonly property var planIds: Object.keys(plans).sort((a, b) => (plans[a].price_eur || 0) - (plans[b].price_eur || 0))
 
-    title: "Réglages"
-    subtitle: Backend.fixtureMode ? "Mode démonstration : les changements ne sont pas enregistrés" : "Enregistrés dans la configuration de Cadence"
+    title: qsTr("Réglages")
+    subtitle: Backend.fixtureMode ? qsTr("Mode démonstration : les changements ne sont pas enregistrés") : qsTr("Enregistrés dans la configuration de Cadence")
 
     ApiQuery { id: doctor; method: "doctor"; followDashboard: false }
     ApiQuery { id: cal; method: "calendar-list"; followDashboard: false }
@@ -54,38 +54,38 @@ Page {
 
         Card {
             Layout.fillWidth: true; Layout.fillHeight: true; Layout.alignment: Qt.AlignTop
-            title: "Prévision"
+            title: qsTr("Prévision")
             spacing: 18
             SettingRow {
-                label: "Marge de sécurité"
-                description: "Points gardés en réserve : la cible de la semaine est " + Fmt.pct(100 - (pg.cfg.safety_margin_pts || 0)) + "."
+                label: qsTr("Marge de sécurité")
+                description: qsTr("Points gardés en réserve : la cible de la semaine est %1.").arg(Fmt.pct(100 - (pg.cfg.safety_margin_pts || 0)))
                 Stepper {
                     value: pg.cfg.safety_margin_pts !== undefined ? pg.cfg.safety_margin_pts : 3
-                    from: 0; to: 20; step: 1; suffix: "pts"
+                    from: 0; to: 20; step: 1; suffix: qsTr("pts")
                     onModified: (v) => pg.set("safety_margin_pts", v)
                 }
             }
             SettingRow {
-                label: "Début de la journée"
-                description: "Le travail de nuit compte pour la veille jusqu'à cette heure (budget du jour)."
+                label: qsTr("Début de la journée")
+                description: qsTr("Le travail de nuit compte pour la veille jusqu'à cette heure (budget du jour).")
                 Stepper {
                     value: pg.cfg.day_start_hour !== undefined ? pg.cfg.day_start_hour : 4
-                    from: 0; to: 12; step: 1; suffix: "h"
+                    from: 0; to: 12; step: 1; suffix: qsTr("h")
                     onModified: (v) => pg.set("day_start_hour", v)
                 }
             }
             SettingRow {
-                label: "Heures occupées en semaine"
-                description: "Tes heures de cours ou de travail loin du clavier, pour reconnaître les semaines chargées."
+                label: qsTr("Heures occupées en semaine")
+                description: qsTr("Tes heures de cours ou de travail loin du clavier, pour reconnaître les semaines chargées.")
                 Stepper {
                     implicitWidth: 112
-                    value: pg.busy[0]; from: 0; to: pg.busy[1] - 1; step: 1; suffix: "h"
+                    value: pg.busy[0]; from: 0; to: pg.busy[1] - 1; step: 1; suffix: qsTr("h")
                     onModified: (v) => pg.set("busy_hours", [v, pg.busy[1]])
                 }
-                Text { text: "à"; color: Theme.text3; font.pixelSize: Theme.fsBody; anchors.verticalCenter: parent.verticalCenter }
+                Text { text: qsTr("à"); color: Theme.text3; font.pixelSize: Theme.fsBody; anchors.verticalCenter: parent.verticalCenter }
                 Stepper {
                     implicitWidth: 112
-                    value: pg.busy[1]; from: pg.busy[0] + 1; to: 24; step: 1; suffix: "h"
+                    value: pg.busy[1]; from: pg.busy[0] + 1; to: 24; step: 1; suffix: qsTr("h")
                     onModified: (v) => pg.set("busy_hours", [pg.busy[0], v])
                 }
             }
@@ -93,11 +93,11 @@ Page {
 
         Card {
             Layout.fillWidth: true; Layout.fillHeight: true; Layout.alignment: Qt.AlignTop
-            title: "Abonnement"
+            title: qsTr("Abonnement")
             spacing: 18
             SettingRow {
-                label: "Plan"
-                description: "Détecté depuis ton compte ; à corriger seulement s'il est faux."
+                label: qsTr("Plan")
+                description: qsTr("Détecté depuis ton compte ; à corriger seulement s'il est faux.")
                 Segmented {
                     model: pg.planIds.map(id => ({ value: id, label: pg.plans[id].label || id }))
                     // An empty plan in the config means "detected": show the account's plan.
@@ -109,14 +109,14 @@ Page {
                 model: pg.planIds
                 delegate: SettingRow {
                     required property var modelData
-                    label: "Prix de " + (pg.plans[modelData].label || modelData)
-                    description: "Par mois, en euros."
+                    label: qsTr("Prix de %1").arg(pg.plans[modelData].label || modelData)
+                    description: qsTr("Par mois, en euros.")
                     Field {
                         implicitWidth: 110
                         text: Fmt.num(pg.plans[parent.parent.modelData] ? pg.plans[parent.parent.modelData].price_eur : 0, 0)
                         horizontalAlignment: TextInput.AlignRight
-                        validator: DoubleValidator { bottom: 0; top: 10000; decimals: 2; locale: "fr_FR" }
-                        onEditingFinished: pg.set("plans." + parent.parent.modelData + ".price_eur", Number(text.replace(",", ".").replace(/\s/g, "")))
+                        validator: DoubleValidator { bottom: 0; top: 10000; decimals: 2; locale: Fmt.language === "en" ? "en_US" : "fr_FR" }
+                        onEditingFinished: pg.set("plans." + parent.parent.modelData + ".price_eur", Number(Fmt.language === "en" ? text.replace(/,/g, "") : text.replace(",", ".").replace(/\s/g, "")))
                     }
                     Text { text: "€"; color: Theme.text3; font.pixelSize: Theme.fsBody; anchors.verticalCenter: parent.verticalCenter }
                 }
@@ -125,20 +125,20 @@ Page {
 
         Card {
             Layout.fillWidth: true; Layout.fillHeight: true; Layout.alignment: Qt.AlignTop
-            title: "Notifications"
+            title: qsTr("Notifications")
             spacing: 16
             SettingRow {
-                label: "Notifications"
-                description: "Envoyées par le collecteur, même quand cette fenêtre est fermée."
+                label: qsTr("Notifications")
+                description: qsTr("Envoyées par le collecteur, même quand cette fenêtre est fermée.")
                 Toggle { checked: pg.notify.enabled !== false; onToggled: (v) => pg.set("notify.enabled", v) }
             }
             Repeater {
                 model: [
-                    { k: "thresholds", l: "Seuils 80, 90, 95 et 100 %", d: "Une fois par semaine et par seuil." },
-                    { k: "p_hit", l: "Risque de toucher la limite", d: "Quand la prévision passe au-dessus d'une chance sur deux." },
-                    { k: "burst", l: "Consommation rapide", d: "Plus de " + Fmt.pts(pg.notify.burst_pts || 4) + " en 10 minutes, avec la session responsable." },
-                    { k: "reset_reminder", l: "Rappels avant le reset", d: "24 h, 6 h et 2 h avant, s'il reste beaucoup à utiliser ; et quand un reset en réserve doit être utilisé ou va expirer." },
-                    { k: "reset_done", l: "Reset effectué", d: "Quand le compteur repart de zéro : reset de la semaine, ou reset que tu as déclenché." }
+                    { k: "thresholds", l: qsTr("Seuils 80, 90, 95 et 100 %"), d: qsTr("Une fois par semaine et par seuil.") },
+                    { k: "p_hit", l: qsTr("Risque de toucher la limite"), d: qsTr("Quand la prévision passe au-dessus d'une chance sur deux.") },
+                    { k: "burst", l: qsTr("Consommation rapide"), d: qsTr("Plus de %1 en 10 minutes, avec la session responsable.").arg(Fmt.pts(pg.notify.burst_pts || 4)) },
+                    { k: "reset_reminder", l: qsTr("Rappels avant le reset"), d: qsTr("24 h, 6 h et 2 h avant, s'il reste beaucoup à utiliser ; et quand un reset en réserve doit être utilisé ou va expirer.") },
+                    { k: "reset_done", l: qsTr("Reset effectué"), d: qsTr("Quand le compteur repart de zéro : reset de la semaine, ou reset que tu as déclenché.") }
                 ]
                 delegate: SettingRow {
                     required property var modelData
@@ -153,11 +153,11 @@ Page {
             }
             SettingRow {
                 opacity: pg.notify.enabled === false ? 0.45 : 1
-                label: "Seuil de consommation rapide"
-                description: "Points du compteur hebdo en 10 minutes."
+                label: qsTr("Seuil de consommation rapide")
+                description: qsTr("Points du compteur hebdo en 10 minutes.")
                 Stepper {
                     value: pg.notify.burst_pts || 4
-                    from: 1; to: 20; step: 1; suffix: "pts"
+                    from: 1; to: 20; step: 1; suffix: qsTr("pts")
                     onModified: (v) => pg.set("notify.burst_pts", v)
                 }
             }
@@ -165,22 +165,22 @@ Page {
 
         Card {
             Layout.fillWidth: true; Layout.fillHeight: true; Layout.alignment: Qt.AlignTop
-            title: "Claude et fenêtre"
+            title: qsTr("Claude et fenêtre")
             spacing: 16
             SettingRow {
-                label: "Informer Claude du quota"
-                description: "Au début de chaque session, Claude reçoit une ligne : compteurs, prévision et mode conseillé. Il peut ainsi adapter ses agents."
+                label: qsTr("Informer Claude du quota")
+                description: qsTr("Au début de chaque session, Claude reçoit une ligne : compteurs, prévision et mode conseillé. Il peut ainsi adapter ses agents.")
                 Toggle { checked: pg.cfg.inform_claude !== false; onToggled: (v) => pg.set("inform_claude", v) }
             }
             SettingRow {
-                label: "Fermer dans la zone de notification"
-                description: Backend.trayAvailable ? "La fenêtre se cache au lieu de quitter ; l'icône reste à côté de l'horloge."
-                                                   : "Pas de zone de notification détectée : fermer quitte l'application."
+                label: qsTr("Fermer dans la zone de notification")
+                description: Backend.trayAvailable ? qsTr("La fenêtre se cache au lieu de quitter ; l'icône reste à côté de l'horloge.")
+                                                   : qsTr("Pas de zone de notification détectée : fermer quitte l'application.")
                 Toggle { checked: Backend.closeToTray; onToggled: (v) => pg.set("gui.close_to_tray", v) }
             }
             SettingRow {
-                label: "Fuseau horaire"
-                description: "Pour les jours, les heures et le début de la journée."
+                label: qsTr("Fuseau horaire")
+                description: qsTr("Pour les jours, les heures et le début de la journée.")
                 Text { text: pg.cfg.tz || Backend.dashboard.tz || "—"; color: Theme.text; font.pixelSize: Theme.fsBody; font.weight: Font.Medium }
             }
         }
@@ -188,14 +188,14 @@ Page {
 
     // ---------------------------------------------------------------- limit resets held
     Card {
-        title: "Resets en réserve"
-        subtitle: "Les resets que Claude t'offre : Cadence te dit quand les utiliser"
-        info: "Claude offre parfois un reset à déclencher toi-même (dans Claude : Réglages > Utilisation, « Reset for free »). Un reset hebdomadaire remet tout le compteur à zéro ; un reset Fable rend seulement ce que tu as dépensé sur Fable. Claude ne dit pas à Cadence combien tu en as : déclare-les ici avec leur date d'expiration. Tu peux ensuite choisir le jour où tu comptes l'utiliser dans le plan de la semaine (écran Aujourd'hui) : Cadence calcule ce qu'il rapporte ce jour-là et adapte les budgets. Quand le compteur montre qu'un reset a été utilisé, Cadence le retire tout seul."
+        title: qsTr("Resets en réserve")
+        subtitle: qsTr("Les resets que Claude t'offre : Cadence te dit quand les utiliser")
+        info: qsTr("Claude offre parfois un reset à déclencher toi-même (dans Claude : Réglages > Utilisation, « Reset for free »). Un reset hebdomadaire remet tout le compteur à zéro ; un reset Fable rend seulement ce que tu as dépensé sur Fable. Claude ne dit pas à Cadence combien tu en as : déclare-les ici avec leur date d'expiration. Tu peux ensuite choisir le jour où tu comptes l'utiliser dans le plan de la semaine (écran Aujourd'hui) : Cadence calcule ce qu'il rapporte ce jour-là et adapte les budgets. Quand le compteur montre qu'un reset a été utilisé, Cadence le retire tout seul.")
         Skeleton { visible: held.loading && !held.data; implicitHeight: 60 }
         EmptyState {
             visible: !!held.data && (held.data.rows || []).length === 0
             icon: "refresh"
-            text: "Aucun reset déclaré."
+            text: qsTr("Aucun reset déclaré.")
         }
         Repeater {
             model: held.data ? held.data.rows || [] : []
@@ -221,58 +221,58 @@ Page {
                         Layout.fillWidth: true
                         Text { text: hr.modelData.label; color: Theme.text; font.pixelSize: Theme.fsBody; font.weight: Font.Medium; elide: Text.ElideRight; Layout.fillWidth: true }
                         Text {
-                            text: hr.modelData.state === "used" ? "Utilisé " + Fmt.dateTime(hr.modelData.used_at)
-                                : hr.modelData.state === "expired" ? "Expiré " + Fmt.dateTime(hr.modelData.expires_at)
+                            text: hr.modelData.state === "used" ? qsTr("Utilisé %1").arg(Fmt.dateTime(hr.modelData.used_at))
+                                : hr.modelData.state === "expired" ? qsTr("Expiré %1").arg(Fmt.dateTime(hr.modelData.expires_at))
                                 : hr.advice.length ? hr.advice
-                                : hr.modelData.expires_at ? "Expire " + Fmt.dateTime(hr.modelData.expires_at) : "Sans date d'expiration connue"
+                                : hr.modelData.expires_at ? qsTr("Expire %1").arg(Fmt.dateTime(hr.modelData.expires_at)) : qsTr("Sans date d'expiration connue")
                             color: Theme.text3; font.pixelSize: Theme.fsSmall; wrapMode: Text.WordWrap; Layout.fillWidth: true
                         }
                     }
                     Chip {
                         readonly property string day: hr.modelData.planned_day || ""
-                        text: hr.usable && day.length ? "Prévu " + Fmt.day(new Date(day + "T12:00:00").getTime() / 1000)
-                            : ({ available: "Disponible", used: "Utilisé", expired: "Expiré" })[hr.modelData.state] || hr.modelData.state
+                        text: hr.usable && day.length ? qsTr("Prévu %1").arg(Fmt.day(new Date(day + "T12:00:00").getTime() / 1000))
+                            : ({ available: qsTr("Disponible"), used: qsTr("Utilisé"), expired: qsTr("Expiré") })[hr.modelData.state] || hr.modelData.state
                         tone: hr.usable ? "opportunity" : ""
-                        tip: hr.usable && day.length ? "Jour choisi dans le plan de la semaine (écran Aujourd'hui)." : ""
+                        tip: hr.usable && day.length ? qsTr("Jour choisi dans le plan de la semaine (écran Aujourd'hui).") : ""
                     }
                     Button {
                         visible: hr.usable && !!hr.modelData.planned_day
-                        icon: "x"; kind: "ghost"; compact: true; tip: "Ne plus le prévoir ce jour-là"
+                        icon: "x"; kind: "ghost"; compact: true; tip: qsTr("Ne plus le prévoir ce jour-là")
                         onClicked: pg.heldOp = Backend.call("reset-plan", { _: [hr.modelData.id], date: "none" })
                     }
                     Button {
                         visible: hr.usable
-                        icon: "check"; kind: "ghost"; compact: true; tip: "Je l'ai utilisé"
+                        icon: "check"; kind: "ghost"; compact: true; tip: qsTr("Je l'ai utilisé")
                         onClicked: pg.heldOp = Backend.call("reset-use", { _: [hr.modelData.id] })
                     }
                     Button {
-                        icon: "trash"; kind: "ghost"; compact: true; tip: "Retirer de la liste"
+                        icon: "trash"; kind: "ghost"; compact: true; tip: qsTr("Retirer de la liste")
                         onClicked: pg.heldOp = Backend.call("reset-remove", { _: [hr.modelData.id] })
                     }
                 }
             }
         }
         Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border; Layout.topMargin: 4 }
-        Text { text: "Déclarer un reset"; color: Theme.text2; font.pixelSize: Theme.fsSmall; font.weight: Font.Medium }
+        Text { text: qsTr("Déclarer un reset"); color: Theme.text2; font.pixelSize: Theme.fsSmall; font.weight: Font.Medium }
         Flow {
             Layout.fillWidth: true
             spacing: 10
             Segmented {
                 id: heldKind
-                model: [{ value: "weekly", label: "Hebdomadaire" }, { value: "fable", label: "Fable" }]
+                model: [{ value: "weekly", label: qsTr("Hebdomadaire") }, { value: "fable", label: "Fable" }]
                 current: "weekly"
             }
-            Field { id: heldExpiry; implicitWidth: 190; placeholderText: "expire le jj/mm/aaaa" }
+            Field { id: heldExpiry; implicitWidth: 190; placeholderText: qsTr("expire le jj/mm/aaaa") }
             Stepper { id: heldCount; implicitWidth: 112; value: 1; from: 1; to: 5; step: 1; suffix: ""; onModified: (v) => value = v }
             Button {
-                text: "Ajouter"
+                text: qsTr("Ajouter")
                 icon: "plus"
                 kind: "primary"
                 onClicked: {
                     const args = { kind: heldKind.current, count: heldCount.value }
                     if (heldExpiry.text.trim().length) {
                         const day = Fmt.parseDate(heldExpiry.text)
-                        if (!day) { pg.heldError = "Date attendue au format jj/mm/aaaa (ou laisse vide si tu ne la connais pas)."; return }
+                        if (!day) { pg.heldError = qsTr("Date attendue au format jj/mm/aaaa (ou laisse vide si tu ne la connais pas)."); return }
                         // until the end of that day
                         args.expires = String(Math.round(day) + 86399)
                     }
@@ -288,14 +288,14 @@ Page {
 
     // ---------------------------------------------------------------- calendar
     Card {
-        title: "Calendrier"
-        subtitle: "Vacances et périodes chargées : la prévision n'a plus à les deviner"
-        info: "Une période déclarée force le type de semaine. « Vacances » = plus de temps pour Claude, « Cours » = journées prises, « Absence » = presque aucun usage."
+        title: qsTr("Calendrier")
+        subtitle: qsTr("Vacances et périodes chargées : la prévision n'a plus à les deviner")
+        info: qsTr("Une période déclarée force le type de semaine. « Vacances » = plus de temps pour Claude, « Cours » = journées prises, « Absence » = presque aucun usage.")
         Skeleton { visible: cal.loading && !cal.data; implicitHeight: 60 }
         EmptyState {
             visible: !!cal.data && (cal.data.rows || []).length === 0
             icon: "calendar"
-            text: "Aucune période déclarée."
+            text: qsTr("Aucune période déclarée.")
         }
         Repeater {
             model: cal.data ? cal.data.rows || [] : []
@@ -316,40 +316,40 @@ Page {
                         spacing: 1
                         Layout.fillWidth: true
                         Text { text: cr.modelData.label || Fmt.regime(cr.modelData.regime); color: Theme.text; font.pixelSize: Theme.fsBody; font.weight: Font.Medium; elide: Text.ElideRight; Layout.fillWidth: true }
-                        Text { text: "du " + Fmt.day(cr.modelData.start_ts) + " au " + Fmt.day(cr.modelData.end_ts - 1); color: Theme.text3; font.pixelSize: Theme.fsSmall; elide: Text.ElideRight; Layout.fillWidth: true }
+                        Text { text: qsTr("du %1 au %2").arg(Fmt.day(cr.modelData.start_ts)).arg(Fmt.day(cr.modelData.end_ts - 1)); color: Theme.text3; font.pixelSize: Theme.fsSmall; elide: Text.ElideRight; Layout.fillWidth: true }
                     }
                     Chip {
-                        text: ({ free: "Vacances", busy: "Cours", away: "Absence" })[cr.modelData.regime] || cr.modelData.regime
+                        text: ({ free: qsTr("Vacances"), busy: qsTr("Cours"), away: qsTr("Absence") })[cr.modelData.regime] || cr.modelData.regime
                         tone: cr.modelData.regime === "free" ? "opportunity" : ""
                     }
                     Button {
-                        icon: "trash"; kind: "ghost"; compact: true; tip: "Retirer cette période"
+                        icon: "trash"; kind: "ghost"; compact: true; tip: qsTr("Retirer cette période")
                         onClicked: pg.calOp = Backend.call("calendar-remove", { _: [cr.modelData.id] })
                     }
                 }
             }
         }
         Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border; Layout.topMargin: 4 }
-        Text { text: "Ajouter une période"; color: Theme.text2; font.pixelSize: Theme.fsSmall; font.weight: Font.Medium }
+        Text { text: qsTr("Ajouter une période"); color: Theme.text2; font.pixelSize: Theme.fsSmall; font.weight: Font.Medium }
         Flow {
             Layout.fillWidth: true
             spacing: 10
-            Field { id: calFrom; implicitWidth: 130; placeholderText: "du jj/mm/aaaa" }
-            Field { id: calTo; implicitWidth: 130; placeholderText: "au jj/mm/aaaa" }
+            Field { id: calFrom; implicitWidth: 150; placeholderText: qsTr("du jj/mm/aaaa") }
+            Field { id: calTo; implicitWidth: 150; placeholderText: qsTr("au jj/mm/aaaa") }
             Segmented {
                 id: calRegime
-                model: [{ value: "free", label: "Vacances" }, { value: "busy", label: "Cours" }, { value: "away", label: "Absence" }]
+                model: [{ value: "free", label: qsTr("Vacances") }, { value: "busy", label: qsTr("Cours") }, { value: "away", label: qsTr("Absence") }]
                 current: "free"
             }
-            Field { id: calLabel; implicitWidth: 170; placeholderText: "Nom (facultatif)" }
+            Field { id: calLabel; implicitWidth: 170; placeholderText: qsTr("Nom (facultatif)") }
             Button {
-                text: "Ajouter"
+                text: qsTr("Ajouter")
                 icon: "plus"
                 kind: "primary"
                 onClicked: {
                     const a = Fmt.parseDate(calFrom.text), b = Fmt.parseDate(calTo.text)
-                    if (!a || !b) { pg.calError = "Dates attendues au format jj/mm/aaaa."; return }
-                    if (b < a) { pg.calError = "La fin doit suivre le début."; return }
+                    if (!a || !b) { pg.calError = qsTr("Dates attendues au format jj/mm/aaaa."); return }
+                    if (b < a) { pg.calError = qsTr("La fin doit suivre le début."); return }
                     pg.calError = ""
                     pg.calOp = Backend.call("calendar-add", { from: a, to: b + 86400, regime: calRegime.current, label: calLabel.text })
                     calFrom.text = ""; calTo.text = ""; calLabel.text = ""
@@ -361,10 +361,10 @@ Page {
 
     // ---------------------------------------------------------------- data
     Card {
-        title: "Données"
-        subtitle: "État du collecteur, des sources et de la précision des prévisions"
+        title: qsTr("Données")
+        subtitle: qsTr("État du collecteur, des sources et de la précision des prévisions")
         header: [
-            Button { text: "Revérifier"; icon: "refresh"; compact: true; onClicked: doctor.run() }
+            Button { text: qsTr("Revérifier"); icon: "refresh"; compact: true; onClicked: doctor.run() }
         ]
         Skeleton { visible: doctor.loading && !doctor.data; implicitHeight: 100 }
         Text { visible: doctor.error.length > 0; text: doctor.error; color: Theme.danger; font.pixelSize: Theme.fsSmall; wrapMode: Text.WordWrap; Layout.fillWidth: true }
@@ -415,12 +415,12 @@ Page {
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
-            Text { text: "Précision des prévisions"; color: Theme.text; font.pixelSize: Theme.fsBody; font.weight: Font.DemiBold; Layout.fillWidth: true }
+            Text { text: qsTr("Précision des prévisions"); color: Theme.text; font.pixelSize: Theme.fsBody; font.weight: Font.DemiBold; Layout.fillWidth: true }
             Chip {
                 visible: !!(pg.eng.accuracy && pg.eng.accuracy.skill_vs_linear)
-                text: pg.eng.accuracy ? Fmt.factor(pg.eng.accuracy.skill_vs_linear) + " mieux qu'une règle de trois" : ""
+                text: pg.eng.accuracy ? qsTr("%1 mieux qu'une règle de trois").arg(Fmt.factor(pg.eng.accuracy.skill_vs_linear)) : ""
                 tone: pg.eng.accuracy && pg.eng.accuracy.skill_vs_linear > 1 ? "ok" : "warn"
-                tip: "Erreur d'une simple règle de trois divisée par l'erreur de la prévision, à 72 h. Au-dessus de 1, la prévision fait mieux."
+                tip: qsTr("Erreur d'une simple règle de trois divisée par l'erreur de la prévision, à 72 h. Au-dessus de 1, la prévision fait mieux.")
             }
         }
         Text {
@@ -435,7 +435,7 @@ Page {
             rowSpacing: 6
             Layout.fillWidth: true
             Repeater {
-                model: pg.medium ? ["Après", "Erreur moyenne", "Biais", "Dans la fourchette", "Règle de trois"] : ["Après", "Erreur", "Fourchette"]
+                model: pg.medium ? [qsTr("Après"), qsTr("Erreur moyenne"), qsTr("Biais"), qsTr("Dans la fourchette"), qsTr("Règle de trois")] : [qsTr("Après"), qsTr("Erreur"), qsTr("Fourchette")]
                 Text {
                     required property var modelData
                     required property int index
@@ -469,7 +469,7 @@ Page {
         }
         Text {
             visible: ((pg.eng.accuracy || {}).rows || []).length > 0
-            text: "« Dans la fourchette » : part des semaines dont la fin est tombée entre les deux bornes ; l'objectif est 80 %."
+            text: qsTr("« Dans la fourchette » : part des semaines dont la fin est tombée entre les deux bornes ; l'objectif est 80 %.")
             color: Theme.text3; font.pixelSize: Theme.fsSmall; wrapMode: Text.WordWrap; Layout.fillWidth: true
         }
 
@@ -480,18 +480,18 @@ Page {
             ColumnLayout {
                 spacing: 3
                 Layout.fillWidth: true
-                Text { text: "Base de données"; color: Theme.text; font.pixelSize: Theme.fsBody; font.weight: Font.DemiBold }
+                Text { text: qsTr("Base de données"); color: Theme.text; font.pixelSize: Theme.fsBody; font.weight: Font.DemiBold }
                 Text {
-                    text: Fmt.bytes(pg.collector.db_bytes) + " · " + Fmt.num(pg.collector.events_total) + " requêtes · " + Fmt.num(pg.collector.sessions_total) + " sessions"
-                          + (pg.collector.first_event_ts ? " · depuis le " + Fmt.date(pg.collector.first_event_ts) : "")
+                    text: qsTr("%1 · %2 requêtes · %3 sessions").arg(Fmt.bytes(pg.collector.db_bytes)).arg(Fmt.num(pg.collector.events_total)).arg(Fmt.num(pg.collector.sessions_total))
+                          + (pg.collector.first_event_ts ? qsTr(" · depuis le %1").arg(Fmt.date(pg.collector.first_event_ts)) : "")
                     color: Theme.text2; font.pixelSize: Theme.fsSmall; wrapMode: Text.WordWrap; Layout.fillWidth: true
                 }
-                Text { text: "Rien ne quitte cet ordinateur : ni texte des conversations, ni identifiants."; color: Theme.text3; font.pixelSize: Theme.fsSmall; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                Text { text: qsTr("Rien ne quitte cet ordinateur : ni texte des conversations, ni identifiants."); color: Theme.text3; font.pixelSize: Theme.fsSmall; wrapMode: Text.WordWrap; Layout.fillWidth: true }
             }
-            Button { text: "Exporter (CSV)"; icon: "download"; onClicked: Backend.exportData() }
+            Button { text: qsTr("Exporter (CSV)"); icon: "download"; onClicked: Backend.exportData() }
         }
         Text {
-            text: "Cadence " + Backend.version + (Backend.fixtureMode ? " · démonstration" : "")
+            text: qsTr("Cadence %1").arg(Backend.version) + (Backend.fixtureMode ? qsTr(" · démonstration") : "")
             color: Theme.text3; font.pixelSize: Theme.fsMicro
         }
     }

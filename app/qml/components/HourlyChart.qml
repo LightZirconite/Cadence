@@ -54,7 +54,7 @@ Item {
                 ctx.strokeStyle = C.css(v === 100 ? Theme.danger : Theme.border, v === 100 ? 0.5 : 1)
                 ctx.beginPath(); ctx.moveTo(chart.padL, y); ctx.lineTo(W - chart.padR, y); ctx.stroke()
                 ctx.fillStyle = C.css(Theme.text3)
-                ctx.fillText(v === 100 ? "100 %" : String(v), chart.padL - 8, y + 4)
+                ctx.fillText(v === 100 ? Fmt.pct(100) : String(v), chart.padL - 8, y + 4)
             }
             for (const v of [0, chart.barMax / 2, chart.barMax]) {
                 const y = Math.round(yBar(v)) + 0.5
@@ -65,8 +65,8 @@ Item {
             }
             ctx.textAlign = "left"
             ctx.fillStyle = C.css(Theme.text3)
-            ctx.fillText("Niveau du compteur", chart.padL, 11)
-            ctx.fillText("Points par heure", chart.padL, chart.barTop - 8)
+            ctx.fillText(qsTr("Niveau du compteur"), chart.padL, 11)
+            ctx.fillText(qsTr("Points par heure"), chart.padL, chart.barTop - 8)
 
             // days
             const ds = [chart.t0].concat(Fmt.dayStarts(chart.t0, chart.t1)).concat([chart.t1])
@@ -165,8 +165,8 @@ Item {
                         const v = (chart.hp.by_family || {})[f] || 0
                         if (v > 0.005) rows.push({ k: Fmt.family(f), v: v, c: Theme.family(f) })
                     }
-                    if ((chart.hp.non_local_pts || 0) > 0.005) rows.push({ k: "Hors de cette machine", v: chart.hp.non_local_pts, c: Theme.nonLocal })
-                    rows.push({ k: "Total", v: (chart.hp.pts || 0) + (chart.hp.non_local_pts || 0), c: "transparent" })
+                    if ((chart.hp.non_local_pts || 0) > 0.005) rows.push({ k: qsTr("Hors de cette machine"), v: chart.hp.non_local_pts, c: Theme.nonLocal })
+                    rows.push({ k: qsTr("Total"), v: (chart.hp.pts || 0) + (chart.hp.non_local_pts || 0), c: "transparent" })
                     return rows
                 }
                 delegate: Row {

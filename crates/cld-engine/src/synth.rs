@@ -316,7 +316,7 @@ pub fn generate(cfg: &SynthConfig) -> (EngineInput, SynthTruth) {
         tz: cfg.tz.clone(),
         meters: vec![MeterInput {
             key: "weekly_all".into(),
-            label: "Hebdo · tous modèles".into(),
+            label: trs!("Hebdo · tous modèles", "Weekly · all models").into(),
             families: Vec::new(),
             window_s: WEEK,
             resets_at: Some(cfg.anchor),

@@ -6,6 +6,7 @@ use std::time::Instant;
 
 use anyhow::{bail, Context, Result};
 use clap::{Args, Parser, Subcommand};
+use cld_engine::{tr, trs};
 use rusqlite::types::ValueRef;
 
 use crate::aggregate::AggCache;
@@ -246,7 +247,7 @@ pub fn oneshot(paths: &Paths) -> Result<(Core, CycleResult)> {
         let first = !pipeline::initial_import_done(&core.conn);
         let rep = pipeline::ingest(&core, &IngestPlan::full(), &mut |d, t| {
             if first && (d % 100 == 0 || d == t) {
-                eprint!("\rimport initial : {d}/{t} fichiers");
+                eprint!("{}", tr!("\rimport initial : {d}/{t} fichiers", "\rinitial import: {d}/{t} files"));
             }
         });
         if first {
@@ -295,7 +296,7 @@ pub fn run_api(paths: &Paths, m: ApiCmd) -> Result<()> {
             let core = Core::open(paths)?;
             let (f, t) = range.resolve(now);
             if t - f > 800 * 86_400 {
-                bail!("intervalle trop long");
+                bail!(trs!("intervalle trop long", "range too long"));
             }
             print_json(&api::timeline(&core, f, t, &bucket)?)
         }
@@ -345,7 +346,7 @@ pub fn run_api(paths: &Paths, m: ApiCmd) -> Result<()> {
             let day = match (date.as_deref().map(str::trim), clear) {
                 (_, true) | (Some("none"), _) => None,
                 (Some(d), false) if !d.is_empty() => Some(d.to_string()),
-                _ => anyhow::bail!("donne --date AAAA-MM-JJ, ou --clear pour ne plus le prévoir"),
+                _ => anyhow::bail!(trs!("donne --date AAAA-MM-JJ, ou --clear pour ne plus le prévoir", "give --date YYYY-MM-DD, or --clear to stop planning it")),
             };
             let r = api::reset_plan(&Core::open(paths)?, id, day.as_deref(), now)?;
             daemon::poke(paths);
@@ -396,23 +397,33 @@ pub fn doctor(paths: &Paths) -> Result<Doctor> {
     let mut add = |id: &str, ok: bool, title: &str, detail: String, fix: &str| {
         checks.push(Check { id: id.into(), ok, title: title.into(), detail, fix: if ok || fix.is_empty() { None } else { Some(fix.into()) } })
     };
-    let age = |ts: i64| if ts <= 0 { "jamais".to_string() } else { format!("il y a {}", util::fmt_duration_fr(now - ts)) };
+    let age = |ts: i64| if ts <= 0 { trs!("jamais", "never").to_string() } else { tr!("il y a {}", "{} ago", util::fmt_duration_fr(now - ts)) };
     let qc: String = conn.query_row("PRAGMA quick_check", [], |r| r.get(0)).unwrap_or_else(|e| e.to_string());
     let (events, sessions): (i64, i64) = conn.query_row("SELECT (SELECT COUNT(*) FROM usage_event), (SELECT COUNT(*) FROM session)", [], |r| Ok((r.get(0)?, r.get(1)?)))?;
     add(
         "database",
         qc == "ok",
-        "Base de données",
-        format!("{} · {:.1} Mo · {} requêtes, {} sessions · intégrité {qc}", paths.db().display(), db::db_bytes(&paths.db()) as f64 / 1e6, events, sessions),
-        "Sauvegarder puis supprimer la base : elle sera reconstruite depuis les fichiers locaux (l'historique de plus de 30 jours serait perdu).",
+        trs!("Base de données", "Database"),
+        tr!(
+            "{} · {:.1} Mo · {} requêtes, {} sessions · intégrité {qc}",
+            "{} · {:.1} MB · {} requests, {} sessions · integrity {qc}",
+            paths.db().display(),
+            db::db_bytes(&paths.db()) as f64 / 1e6,
+            events,
+            sessions
+        ),
+        trs!(
+            "Sauvegarder puis supprimer la base : elle sera reconstruite depuis les fichiers locaux (l'historique de plus de 30 jours serait perdu).",
+            "Back up then delete the database: it will be rebuilt from the local files (history older than 30 days would be lost)."
+        ),
     );
     let running = daemon::is_running(paths);
     let last_cycle = db::kv_i64(conn, "daemon.last_cycle").unwrap_or(0);
     add(
         "daemon",
         running,
-        "Collecteur",
-        if running { format!("actif, dernier cycle {}", age(last_cycle)) } else { format!("arrêté (dernier cycle {})", age(last_cycle)) },
+        trs!("Collecteur", "Collector"),
+        if running { tr!("actif, dernier cycle {}", "running, last cycle {}", age(last_cycle)) } else { tr!("arrêté (dernier cycle {})", "stopped (last cycle {})", age(last_cycle)) },
         &crate::platform::service_enable_hint(),
     );
     let prog: InitialImport = db::kv_json(conn, "import.progress").unwrap_or_default();
@@ -420,36 +431,48 @@ pub fn doctor(paths: &Paths) -> Result<Doctor> {
     add(
         "initial_import",
         done,
-        "Import initial",
-        if done { format!("terminé ({} fichiers)", prog.files_total) } else { format!("en cours : {} / {} fichiers", prog.files_done, prog.files_total) },
-        "Patienter : l'import se termine en moins d'une minute, ou lancer « cld import transcripts ».",
+        trs!("Import initial", "Initial import"),
+        if done {
+            tr!("terminé ({} fichiers)", "done ({} files)", prog.files_total)
+        } else {
+            tr!("en cours : {} / {} fichiers", "in progress: {} / {} files", prog.files_done, prog.files_total)
+        },
+        trs!("Patienter : l'import se termine en moins d'une minute, ou lancer « cld import transcripts ».", "Wait: the import finishes in under a minute, or run \"cld import transcripts\"."),
     );
     let files: i64 = conn.query_row("SELECT COUNT(*) FROM ingest_file", [], |r| r.get(0))?;
     let last_ev: i64 = conn.query_row("SELECT COALESCE(MAX(ts), 0) FROM usage_event", [], |r| r.get(0))?;
     add(
         "transcripts",
         cfg.projects_dir().is_dir(),
-        "Transcriptions Claude Code",
-        format!("{} · {files} fichiers suivis · dernière requête {}", cfg.projects_dir().display(), age(last_ev)),
-        "Vérifier claude_dir dans la configuration.",
+        trs!("Transcriptions Claude Code", "Claude Code transcripts"),
+        tr!("{} · {files} fichiers suivis · dernière requête {}", "{} · {files} files tracked · last request {}", cfg.projects_dir().display(), age(last_ev)),
+        trs!("Vérifier claude_dir dans la configuration.", "Check claude_dir in the configuration."),
     );
     let src_last = |s: &str| -> i64 { conn.query_row("SELECT COALESCE(MAX(ts), 0) FROM quota_sample WHERE source = ?1", [s], |r| r.get(0)).unwrap_or(0) };
     let dh = src_last("desktop_history");
     add(
         "desktop_history",
         cfg.desktop_history().exists(),
-        "Historique Claude Desktop",
-        format!("dernier relevé {} (entier, toutes les 15 min quand Desktop tourne)", age(dh)),
-        "Ouvrir Claude Desktop connecté au compte : il écrit plan-usage-history.json.",
+        trs!("Historique Claude Desktop", "Claude Desktop history"),
+        tr!("dernier relevé {} (entier, toutes les 15 min quand Desktop tourne)", "last reading {} (whole numbers, every 15 min while Desktop runs)", age(dh)),
+        trs!("Ouvrir Claude Desktop connecté au compte : il écrit plan-usage-history.json.", "Open Claude Desktop signed in to the account: it writes plan-usage-history.json."),
     );
     let m = src_last("mod").max(src_last("mod_idle"));
     let installed = find_named(&cfg.claude_dir().join("plugins"), "cld-help", 4);
     add(
         "mod",
         m > 0 && now - m < 86_400,
-        "Module Claude (mesures en direct)",
-        format!("dernière mesure {} · module {}", age(m), if installed { "trouvé dans ~/.claude/plugins" } else { "introuvable" }),
-        "Installer le module : packaging/install.sh (ou claude plugin install cld-help@cadence --scope user), puis ouvrir une session Claude.",
+        trs!("Module Claude (mesures en direct)", "Claude plugin (live readings)"),
+        tr!(
+            "dernière mesure {} · module {}",
+            "last reading {} · plugin {}",
+            age(m),
+            if installed { trs!("trouvé dans ~/.claude/plugins", "found in ~/.claude/plugins") } else { trs!("introuvable", "not found") }
+        ),
+        trs!(
+            "Installer le module : packaging/install.sh (ou claude plugin install cld-help@cadence --scope user), puis ouvrir une session Claude.",
+            "Install the plugin: packaging/install.sh (or claude plugin install cld-help@cadence --scope user), then open a Claude session."
+        ),
     );
     // Scoped meters (Fable): only the mod's look at the host's usage card carries them. One that
     // was seen before and has gone quiet is a capture problem, whatever the other sources say.
@@ -464,18 +487,26 @@ pub fn doctor(paths: &Paths) -> Result<Doctor> {
     for (meter, last) in scoped {
         let name = util::meter_label(&meter);
         let why = match &probe {
-            Some((_, st, _)) if st == "ok" => "le module les reçoit à nouveau".to_string(),
-            Some((ts, st, err)) if st == "error" => format!("le module n'a pas pu lire la carte d'usage de Claude {} ({})", age(*ts), if err.is_empty() { "raison inconnue" } else { err.as_str() }),
-            Some((ts, _, _)) => format!("la carte d'usage de Claude ne contenait aucun compteur nommé {}", age(*ts)),
-            None => "le module installé est une ancienne version qui abandonne après un premier échec".to_string(),
+            Some((_, st, _)) if st == "ok" => trs!("le module les reçoit à nouveau", "the plugin receives them again").to_string(),
+            Some((ts, st, err)) if st == "error" => tr!(
+                "le module n'a pas pu lire la carte d'usage de Claude {} ({})",
+                "the plugin could not read Claude's usage card {} ({})",
+                age(*ts),
+                if err.is_empty() { trs!("raison inconnue", "unknown reason") } else { err.as_str() }
+            ),
+            Some((ts, _, _)) => tr!("la carte d'usage de Claude ne contenait aucun compteur nommé {}", "Claude's usage card contained no named meter {}", age(*ts)),
+            None => trs!("le module installé est une ancienne version qui abandonne après un premier échec", "the installed plugin is an old version that gives up after a first failure").to_string(),
         };
         let fresh = last > 0 && now - last < 86_400;
         add(
             "scoped_meter",
             fresh,
             &name,
-            if fresh { format!("dernier relevé {}", age(last)) } else { format!("dernier relevé {} · {why}", age(last)) },
-            "Relancer packaging/install.sh puis /reload-plugins dans Claude (ou rouvrir la session) : le module relit la carte d'usage à chaque mesure.",
+            if fresh { tr!("dernier relevé {}", "last reading {}", age(last)) } else { tr!("dernier relevé {} · {why}", "last reading {} · {why}", age(last)) },
+            trs!(
+                "Relancer packaging/install.sh puis /reload-plugins dans Claude (ou rouvrir la session) : le module relit la carte d'usage à chaque mesure.",
+                "Run packaging/install.sh again then /reload-plugins in Claude (or reopen the session): the plugin rereads the usage card at each measurement."
+            ),
         );
     }
     let org = core.org();
@@ -483,27 +514,52 @@ pub fn doctor(paths: &Paths) -> Result<Doctor> {
     add(
         "account",
         org.is_some() && !plan.is_empty(),
-        "Compte",
-        format!("organisation {} · forfait {}", org.unwrap_or_else(|| "inconnue".into()), if plan.is_empty() { "inconnu".into() } else { plan }),
-        "Se connecter dans Claude Code (~/.claude.json) ou fixer « plan » dans la configuration.",
+        trs!("Compte", "Account"),
+        tr!(
+            "organisation {} · forfait {}",
+            "organization {} · plan {}",
+            org.unwrap_or_else(|| trs!("inconnue", "unknown").into()),
+            if plan.is_empty() { trs!("inconnu", "unknown").into() } else { plan }
+        ),
+        trs!("Se connecter dans Claude Code (~/.claude.json) ou fixer « plan » dans la configuration.", "Sign in to Claude Code (~/.claude.json) or set \"plan\" in the configuration."),
     );
     let last_q: i64 = conn.query_row("SELECT COALESCE(MAX(ts), 0) FROM quota_sample", [], |r| r.get(0))?;
-    add("freshness", now - last_q < 3 * 3600, "Fraîcheur des relevés", format!("dernier relevé de quota {}", age(last_q)), "Ouvrir Claude Desktop ou une session Claude avec le module.");
+    add(
+        "freshness",
+        now - last_q < 3 * 3600,
+        trs!("Fraîcheur des relevés", "Freshness of readings"),
+        tr!("dernier relevé de quota {}", "last quota reading {}", age(last_q)),
+        trs!("Ouvrir Claude Desktop ou une session Claude avec le module.", "Open Claude Desktop or a Claude session with the plugin."),
+    );
     let (has_ns, notifier) = crate::notify::notifier();
     add(
         "notifications",
         has_ns,
-        "Notifications",
-        format!("{notifier} {} · envoi {}", if has_ns { "disponible" } else { "introuvable" }, if cfg.desktop_notifications_enabled() { "activé" } else { "désactivé" }),
+        trs!("Notifications", "Notifications"),
+        tr!(
+            "{notifier} {} · envoi {}",
+            "{notifier} {} · sending {}",
+            if has_ns { trs!("disponible", "available") } else { trs!("introuvable", "not found") },
+            if cfg.desktop_notifications_enabled() { trs!("activé", "on") } else { trs!("désactivé", "off") }
+        ),
         if cfg!(target_os = "macos") {
-            "osascript fait partie de macOS ; autoriser les notifications de « Éditeur de script » dans Réglages Système > Notifications."
+            trs!(
+                "osascript fait partie de macOS ; autoriser les notifications de « Éditeur de script » dans Réglages Système > Notifications.",
+                "osascript is part of macOS; allow notifications from \"Script Editor\" in System Settings > Notifications."
+            )
         } else {
-            "Installer libnotify (notify-send)."
+            trs!("Installer libnotify (notify-send).", "Install libnotify (notify-send).")
         },
     );
-    add("hook", true, "Informer Claude du quota", if cfg.inform_claude { "activé (hook SessionStart)".into() } else { "désactivé".into() }, "");
+    add(
+        "hook",
+        true,
+        trs!("Informer Claude du quota", "Tell Claude about the quota"),
+        if cfg.inform_claude { trs!("activé (hook SessionStart)", "on (SessionStart hook)").into() } else { trs!("désactivé", "off").into() },
+        "",
+    );
     let up = crate::update::status(paths, now);
-    add("updates", up.ok, "Mises à jour automatiques", up.detail, &up.fix);
+    add("updates", up.ok, trs!("Mises à jour automatiques", "Automatic updates"), up.detail, &up.fix);
     Ok(Doctor { checks })
 }
 
@@ -523,7 +579,7 @@ fn read_stdin_drained() -> Vec<u8> {
 pub fn ingest_usage(paths: &Paths) {
     let res = (|| -> Result<()> {
         let buf = read_stdin_drained();
-        let push: sources::Push = serde_json::from_slice(&buf).context("push JSON invalide")?;
+        let push: sources::Push = serde_json::from_slice(&buf).context(trs!("push JSON invalide", "invalid push JSON"))?;
         let conn = db::open(&paths.db())?;
         let n = sources::ingest_push(&conn, &push, util::now(), &Config::load_or_default(paths).scope_entrypoints)?;
         if n > 0 {
@@ -581,7 +637,7 @@ pub fn refresh(paths: &Paths) -> Result<()> {
             while t0.elapsed() < std::time::Duration::from_secs(55) {
                 std::thread::sleep(std::time::Duration::from_millis(250));
                 if db::kv_i64(&conn, "daemon.last_cycle").map(|t| t >= asked).unwrap_or(false) {
-                    println!("Collecteur : cycle terminé en {:.1} s.", t0.elapsed().as_secs_f64());
+                    println!("{}", tr!("Collecteur : cycle terminé en {:.1} s.", "Collector: cycle finished in {:.1} s.", t0.elapsed().as_secs_f64()));
                     return Ok(());
                 }
                 if !daemon::is_running(paths) {
@@ -589,7 +645,7 @@ pub fn refresh(paths: &Paths) -> Result<()> {
                 }
             }
             if daemon::is_running(paths) {
-                println!("Collecteur : cycle demandé, toujours en cours.");
+                println!("{}", trs!("Collecteur : cycle demandé, toujours en cours.", "Collector: cycle requested, still running."));
                 return Ok(());
             }
         }
@@ -617,7 +673,7 @@ pub fn import(paths: &Paths, source: &str) -> Result<()> {
             if first {
                 pipeline::set_progress(&core.conn, false, d, t);
             }
-            eprint!("\rtranscriptions : {d}/{t} fichiers");
+            eprint!("{}", tr!("\rtranscriptions : {d}/{t} fichiers", "\rtranscripts: {d}/{t} files"));
         })?;
         eprintln!();
         if first {
@@ -625,7 +681,10 @@ pub fn import(paths: &Paths, source: &str) -> Result<()> {
             db::kv_set(&core.conn, "import.initial_done", &util::now().to_string())?;
         }
         println!(
+            "{}",
+            tr!(
             "transcriptions : {} fichiers ({} lus, {} relus depuis le début), {:.1} Mo, {} lignes, {} lignes « usage », {} requêtes analysées, {} lignes écrites, {} débuts de tour, {} limites atteintes, {} titres, {} lignes invalides, {:.2} s",
+            "transcripts: {} files ({} read, {} reread from the start), {:.1} MB, {} lines, {} \"usage\" lines, {} requests parsed, {} rows written, {} turn starts, {} limits hit, {} titles, {} invalid lines, {:.2} s",
             st.files_total,
             st.files_read,
             st.files_reset,
@@ -639,20 +698,21 @@ pub fn import(paths: &Paths, source: &str) -> Result<()> {
             st.titles,
             st.bad_lines,
             t0.elapsed().as_secs_f64()
+            )
         );
     }
     if all || source == "desktop-history" {
         did = true;
         let n = sources::import_desktop_history(&core.conn, &core.cfg.desktop_history(), org.as_deref(), true)?;
-        println!("historique Desktop : {n} nouveaux relevés");
+        println!("{}", tr!("historique Desktop : {n} nouveaux relevés", "Desktop history: {n} new readings"));
     }
     if all || source == "desktop-sessions" {
         did = true;
         let n = sources::import_desktop_sessions(&core.conn, &core.cfg.desktop_dir(), true)?;
-        println!("sessions Desktop : {n} fichiers lus");
+        println!("{}", tr!("sessions Desktop : {n} fichiers lus", "Desktop sessions: {n} files read"));
     }
     if !did {
-        bail!("source inconnue : {source} (transcripts, desktop-history, desktop-sessions, all)");
+        bail!(tr!("source inconnue : {source} (transcripts, desktop-history, desktop-sessions, all)", "unknown source: {source} (transcripts, desktop-history, desktop-sessions, all)"));
     }
     db::mark_dirty(&core.conn, 0)?;
     daemon::poke(paths);
@@ -680,27 +740,43 @@ pub fn recost(paths: &Paths) -> Result<()> {
     db::mark_dirty(&tx, 0)?;
     tx.commit()?;
     daemon::poke(paths);
-    println!("{total} requêtes recalculées.");
+    println!("{}", tr!("{total} requêtes recalculées.", "{total} requests recomputed."));
     Ok(())
 }
 
 pub fn backtest(paths: &Paths) -> Result<()> {
     let (_core, cyc) = oneshot(paths)?;
     let a = &cyc.output.accuracy;
-    println!("Backtest du moteur {} · fenêtres évaluées : {}", cyc.output.engine_version, a.evaluated_windows);
+    println!("{}", tr!("Backtest du moteur {} · fenêtres évaluées : {}", "Engine backtest {} · windows evaluated: {}", cyc.output.engine_version, a.evaluated_windows));
     if a.rows.is_empty() {
-        println!("Pas de résultat : historique insuffisant ou moteur sans backtest.{}", if a.note.is_empty() { String::new() } else { format!(" ({})", a.note) });
+        println!(
+            "{}",
+            tr!(
+                "Pas de résultat : historique insuffisant ou moteur sans backtest.{}",
+                "No result: not enough history or the engine has no backtest.{}",
+                if a.note.is_empty() { String::new() } else { format!(" ({})", a.note) }
+            )
+        );
         for w in cyc.output.warnings.iter().take(3) {
-            println!("  avertissement : {w}");
+            println!("{}", tr!("  avertissement : {w}", "  warning: {w}"));
         }
         return Ok(());
     }
-    println!("{:>7} {:>7} {:>7} {:>9} {:>9} {:>9} {:>4}", "heure", "MAE", "biais", "couv. 80", "MAE lin.", "MAE typ.", "n");
+    println!(
+        "{:>7} {:>7} {:>7} {:>9} {:>9} {:>9} {:>4}",
+        trs!("heure", "hour"),
+        "MAE",
+        trs!("biais", "bias"),
+        trs!("couv. 80", "cov. 80"),
+        trs!("MAE lin.", "MAE lin."),
+        trs!("MAE typ.", "MAE typ."),
+        "n"
+    );
     for r in &a.rows {
         println!("{:>6}h {:>7.1} {:>+7.1} {:>8.0}% {:>9.1} {:>9.1} {:>4}", r.offset_h, r.mae, r.bias, r.coverage_80 * 100.0, r.mae_linear, r.mae_typical, r.n);
     }
     if let Some(s) = a.skill_vs_linear {
-        println!("Compétence vs règle de trois (72 h) : {s:.2}");
+        println!("{}", tr!("Compétence vs règle de trois (72 h) : {s:.2}", "Skill vs rule of three (72 h): {s:.2}"));
     }
     if !a.note.is_empty() {
         println!("{}", a.note);
@@ -743,7 +819,7 @@ fn json_field(v: ValueRef<'_>) -> serde_json::Value {
 
 pub fn export(paths: &Paths, format: &str, out: &std::path::Path) -> Result<()> {
     if format != "csv" && format != "json" {
-        bail!("--format doit être csv ou json");
+        bail!(trs!("--format doit être csv ou json", "--format must be csv or json"));
     }
     let core = Core::open(paths)?;
     std::fs::create_dir_all(out)?;
@@ -776,7 +852,7 @@ pub fn export(paths: &Paths, format: &str, out: &std::path::Path) -> Result<()> 
             }
             writeln!(f, "]")?;
         }
-        println!("{} : {n} lignes", path.display());
+        println!("{}", tr!("{} : {n} lignes", "{}: {n} rows", path.display()));
     }
     Ok(())
 }
@@ -801,7 +877,7 @@ pub fn open_app() -> Result<()> {
     if let Some(p) = std::env::var_os("PATH") {
         candidates.extend(std::env::split_paths(&p).map(|d| d.join("cld-help")));
     }
-    let app = candidates.into_iter().find(|p| p.is_file()).context("application cld-help introuvable")?;
+    let app = candidates.into_iter().find(|p| p.is_file()).context(trs!("application cld-help introuvable", "cld-help application not found"))?;
     let mut cmd = std::process::Command::new(app);
     cmd.stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
@@ -816,6 +892,6 @@ pub fn open_app() -> Result<()> {
         });
     }
     cmd.spawn()
-        .context("lancement de cld-help")?;
+        .context(trs!("lancement de cld-help", "starting cld-help"))?;
     Ok(())
 }

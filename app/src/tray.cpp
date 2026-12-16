@@ -49,13 +49,13 @@ Tray::Tray(QWindow *window, Backend *backend, QObject *parent)
     : QObject(parent), m_window(window), m_backend(backend)
 {
     m_menu = new QMenu();
-    m_menu->addAction(QIcon::fromTheme(QStringLiteral("window")), QStringLiteral("Ouvrir"), this,
-                      [this] { showWindow(); });
-    m_menu->addAction(QIcon::fromTheme(QStringLiteral("view-refresh")), QStringLiteral("Rafraîchir"), backend,
-                      &Backend::refresh);
+    m_actOpen = m_menu->addAction(QIcon::fromTheme(QStringLiteral("window")), tr("Ouvrir"), this,
+                                  [this] { showWindow(); });
+    m_actRefresh = m_menu->addAction(QIcon::fromTheme(QStringLiteral("view-refresh")), tr("Rafraîchir"), backend,
+                                     &Backend::refresh);
     m_menu->addSeparator();
-    m_menu->addAction(QIcon::fromTheme(QStringLiteral("application-exit")), QStringLiteral("Quitter"), qApp,
-                      &QCoreApplication::quit);
+    m_actQuit = m_menu->addAction(QIcon::fromTheme(QStringLiteral("application-exit")), tr("Quitter"), qApp,
+                                  &QCoreApplication::quit);
 
 #ifdef HAVE_KSNI
     m_sni = new KStatusNotifierItem(QStringLiteral("cld-help"), this);
@@ -65,7 +65,7 @@ Tray::Tray(QWindow *window, Backend *backend, QObject *parent)
     m_sni->setStandardActionsEnabled(false);
     m_sni->setContextMenu(m_menu);
     m_sni->setIconByPixmap(QIcon(ring(64, -1, QStringLiteral("info"))));
-    m_sni->setToolTip(QIcon(), QStringLiteral("Cadence"), QStringLiteral("Suivi du quota Claude"));
+    m_sni->setToolTip(QIcon(), QStringLiteral("Cadence"), tr("Suivi du quota Claude"));
     connect(m_sni, &KStatusNotifierItem::activateRequested, this, [this](bool, const QPoint &) {
         toggleWindow();
     });
@@ -80,6 +80,17 @@ Tray::Tray(QWindow *window, Backend *backend, QObject *parent)
     if (QSystemTrayIcon::isSystemTrayAvailable())
         m_icon->show();
 #endif
+    connect(backend, &Backend::languageChanged, this, [this] {
+        m_actOpen->setText(tr("Ouvrir"));
+        m_actRefresh->setText(tr("Rafraîchir"));
+        m_actQuit->setText(tr("Quitter"));
+        m_lastKey.clear();
+#ifdef HAVE_KSNI
+        m_sni->setToolTip(QIcon(), QStringLiteral("Cadence"), tr("Suivi du quota Claude"));
+#endif
+        if (m_backend->hasData())
+            update(m_backend->dashboard());
+    });
     connect(backend, &Backend::snapshot, this, &Tray::update);
     if (backend->hasData())
         update(backend->dashboard());
@@ -161,16 +172,16 @@ QString Tray::tooltipText(const QVariantMap &d, double now)
 {
     const QVariantMap m = primaryMeter(d);
     if (m.isEmpty())
-        return QStringLiteral("En attente des données");
+        return tr("En attente des données");
     Fmt *f = Fmt::instance();
     const QVariantMap fc = m.value(QStringLiteral("forecast")).toMap();
     QString s = f->pct(m.value(QStringLiteral("used_pct_est")));
     if (fc.value(QStringLiteral("method")).toString() != QLatin1String("none"))
     {
         const double p50 = fc.value(QStringLiteral("p50")).toDouble();
-        s += QStringLiteral(" → ") + (p50 > 200 ? QStringLiteral("plus de 200\u202f%") : f->pct(fc.value(QStringLiteral("p50"))));
+        s += QStringLiteral(" → ") + (p50 > 200 ? tr("plus de 200 %") : f->pct(fc.value(QStringLiteral("p50"))));
     }
-    s += QStringLiteral(" · reset ") + f->relative(m.value(QStringLiteral("window_end")), now);
+    s += tr(" · reset %1").arg(f->relative(m.value(QStringLiteral("window_end")), now));
     return s;
 }
 

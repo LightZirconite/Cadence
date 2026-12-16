@@ -26,6 +26,8 @@
 #include <QQuickWindow>
 #include <QSGRendererInterface>
 #include <QStandardPaths>
+#include <QTranslator>
+#include <QLocale>
 #include <QTimer>
 #include <QQuickItem>
 #include <algorithm>
@@ -114,6 +116,21 @@ long long processAgeMs()
 #endif
 }
 
+/// UI language at start: CADENCE_LANG ("fr"/"en") first, then the system UI language (French if it
+/// is French, English otherwise). The dashboard's "lang" field takes over once a snapshot arrives.
+QString startLanguage(bool *pinned)
+{
+    const QString env = qEnvironmentVariable("CADENCE_LANG").trimmed().toLower().left(2);
+    if (env == QLatin1String("fr") || env == QLatin1String("en")) {
+        *pinned = true;
+        return env;
+    }
+    *pinned = false;
+    const QStringList ui = QLocale::system().uiLanguages();
+    const QString first = ui.isEmpty() ? QLocale::system().name() : ui.constFirst();
+    return first.startsWith(QLatin1String("fr"), Qt::CaseInsensitive) ? QStringLiteral("fr") : QStringLiteral("en");
+}
+
 } // namespace
 
 int main(int argc, char *argv[])
@@ -126,8 +143,30 @@ int main(int argc, char *argv[])
     QElapsedTimer startClock;
     startClock.start();
 
+    // French is the source language of every string; English is a translator installed on top.
+    bool languagePinned = false;
+    const QString startLang = startLanguage(&languagePinned);
+    QTranslator enTranslator;
+    bool enInstalled = false;
+    const bool enLoaded = enTranslator.load(QStringLiteral(":/i18n/cadence_en.qm"));
+    QQmlApplicationEngine *enginePtr = nullptr;
+    Fmt fmt(nullptr);
+    auto applyLanguage = [&](const QString &lang) {
+        const bool en = lang == QLatin1String("en");
+        if (en && !enInstalled && enLoaded)
+            enInstalled = QCoreApplication::installTranslator(&enTranslator);
+        else if (!en && enInstalled) {
+            QCoreApplication::removeTranslator(&enTranslator);
+            enInstalled = false;
+        }
+        fmt.setLanguage(lang);
+        if (enginePtr)
+            enginePtr->retranslate();
+    };
+    applyLanguage(startLang);
+
     QCommandLineParser parser;
-    parser.setApplicationDescription(QStringLiteral("Cadence — suivi du quota Claude"));
+    parser.setApplicationDescription(QCoreApplication::translate("main", "Cadence — suivi du quota Claude"));
     parser.addHelpOption();
     parser.addVersionOption();
     QCommandLineOption fixtureOpt(QStringLiteral("fixture"), QStringLiteral("Read data from a fixture directory."),
@@ -174,6 +213,8 @@ int main(int argc, char *argv[])
             return 2;
         }
     }
+    opts.language = startLang;
+    opts.languagePinned = languagePinned;
     opts.initialPage = parser.value(pageOpt);
     static const QStringList pages{QStringLiteral("overview"), QStringLiteral("week"), QStringLiteral("history"),
                                    QStringLiteral("stats"), QStringLiteral("plan"), QStringLiteral("settings")};
@@ -228,8 +269,9 @@ int main(int argc, char *argv[])
         && qEnvironmentVariableIsEmpty("QSG_RHI_BACKEND"))
         QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
 
-    Fmt fmt;
     Backend backend(opts);
+    QObject::connect(&backend, &Backend::languageChanged, &app, applyLanguage);
+    applyLanguage(backend.language());  // a fixture loaded by the constructor may carry another one
     fmt.setTimeZone(backend.dashboard().value(QStringLiteral("tz")).toString());
     QObject::connect(&backend, &Backend::snapshot, &fmt, [&fmt](const QVariantMap &d) {
         fmt.setTimeZone(d.value(QStringLiteral("tz")).toString());
@@ -257,6 +299,7 @@ int main(int argc, char *argv[])
     }
 
     QQmlApplicationEngine engine;
+    enginePtr = &engine;
     engine.loadFromModule("Cadence", "Main");
     if (engine.rootObjects().isEmpty())
         return 1;

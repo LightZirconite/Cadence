@@ -204,7 +204,7 @@ pub(crate) fn prepare(input: &EngineInput) -> Prepared {
     let now = input.now;
     let (tz, tz_ok) = Tz::new(&input.tz);
     if !tz_ok {
-        warn.push(format!("Fuseau horaire « {} » inconnu : heure UTC utilisée", input.tz));
+        warn.push(tr!("Fuseau horaire « {} » inconnu : heure UTC utilisée", "Unknown time zone \"{}\": UTC used", input.tz));
     }
     let hw = cfg.history_windows.clamp(1, 104) as usize;
     let wsz: Vec<i64> = input
@@ -213,7 +213,13 @@ pub(crate) fn prepare(input: &EngineInput) -> Prepared {
         .map(|m| {
             let w = m.window_s.clamp(MIN_W, MAX_W);
             if w != m.window_s {
-                warn.push(format!("{} : durée de fenêtre invalide ({} s), ramenée à {} s", m.key, m.window_s, w));
+                warn.push(tr!(
+                    "{} : durée de fenêtre invalide ({} s), ramenée à {} s",
+                    "{}: invalid window length ({} s), set to {} s",
+                    m.key,
+                    m.window_s,
+                    w
+                ));
             }
             w
         })
@@ -320,8 +326,9 @@ pub(crate) fn prepare(input: &EngineInput) -> Prepared {
                 Fit::none(nf)
             };
             if fit.stage == "none" && meters[i].long {
-                warn.push(format!(
+                warn.push(tr!(
                     "{} : pas encore de taux tokens → points, aucune estimation locale ni coût des modes",
+                    "{}: no tokens → points rate yet, no local estimate or mode cost",
                     meters[i].label
                 ));
             }
@@ -677,8 +684,9 @@ fn live(p: &Prepared, mi: usize, input: &EngineInput, hy: &Hyper, parent: Option
         "medium"
     };
     if method == "analog" && capped_w > 1.0 / 3.0 {
-        warn.push(format!(
+        warn.push(tr!(
             "{} : plus d'un tiers du poids repose sur des semaines plafonnées à 100 % (leur vraie demande est plus haute) ; prévision prudente",
+            "{}: more than a third of the weight rests on weeks capped at 100% (their real demand is higher); cautious forecast",
             m.label
         ));
         if conf == "high" {
@@ -1091,7 +1099,7 @@ pub(crate) fn run(input: &EngineInput) -> EngineOutput {
     let mut p = prepare(input);
     let mut warn = std::mem::take(&mut p.warn);
     if input.meters.is_empty() {
-        warn.push("Aucun compteur de quota fourni".into());
+        warn.push(trs!("Aucun compteur de quota fourni", "No quota meter provided").into());
     }
     // parents first: a scoped meter may be projected from its parent's forecast
     let mut slots: Vec<Option<Live>> = (0..p.meters.len()).map(|_| None).collect();
@@ -1270,7 +1278,11 @@ pub(crate) fn run(input: &EngineInput) -> EngineOutput {
         out.windows = p.meters[pi].wins.iter().map(|w| window_summary(&p, pi, w, p.post.current)).collect();
         out.accuracy = lives[pi].acc.clone();
     } else {
-        out.accuracy.note = "Pas de compteur hebdomadaire principal : précision non évaluée.".into();
+        out.accuracy.note = trs!(
+            "Pas de compteur hebdomadaire principal : précision non évaluée.",
+            "No primary weekly meter: accuracy not assessed."
+        )
+        .into();
     }
     out.rates = p
         .meters

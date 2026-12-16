@@ -2096,3 +2096,26 @@ fn a_reset_planned_today_or_after_its_expiry() {
     assert!(g.advice.contains("avance-le"), "{}", g.advice);
     assert!(out.meters[0].days.iter().all(|d| !d.planned_reset), "an expired reset does not reshape the plan");
 }
+
+#[test]
+fn english_no_data_advice_and_warnings() {
+    crate::lang::set_for_thread(Some(crate::lang::Lang::En));
+    let out = run(&bare(ANCHOR - 3 * 86_400));
+    crate::lang::set_for_thread(None);
+    assert_eq!(out.advice.code, "no_data");
+    assert_eq!(out.advice.title, "No quota reading yet");
+    assert!(out.advice.body.starts_with("No quota reading has been received"));
+    assert_eq!(out.warnings, vec!["No quota meter provided".to_string()]);
+}
+
+#[test]
+fn english_advice_on_synthetic_history_has_no_french() {
+    crate::lang::set_for_thread(Some(crate::lang::Lang::En));
+    let (input, _) = generate(&SynthConfig::default());
+    let out = run(&input);
+    crate::lang::set_for_thread(None);
+    let all = format!("{} {} {} {}", out.advice.title, out.advice.body, out.advice.actions.join(" "), out.plan.body);
+    for fr in [" à ", " du ", " ton ", "Tu ", "Passe", "Garde", "Reset hebd"] {
+        assert!(!all.contains(fr), "French fragment {fr:?} in {all}");
+    }
+}

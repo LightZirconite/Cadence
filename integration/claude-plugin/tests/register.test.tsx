@@ -9,6 +9,7 @@ const WEEK_END = WEEK_START + 7 * 86400
 
 const DASH = {
   schema: 1,
+  lang: 'fr',
   generated_at: Math.floor(NOW / 1000) - 30,
   engine: {
     meters: [
@@ -55,9 +56,10 @@ const DASH = {
 type Call = { argv: readonly string[]; stdin?: string }
 
 // Answers the host side of the plugin: clock, env, process, usage, mcp. Returns the recorders.
-function host(on: On, opts: { windows?: boolean; cld?: 'ok' | 'missing' } = {}) {
+function host(on: On, opts: { windows?: boolean; cld?: 'ok' | 'missing'; lang?: 'fr' | 'en' } = {}) {
+  const lang = opts.lang ?? 'fr'
   const clock = mock.clock(on, { now: NOW })
-  mock.env(on, { CLAUDE_CODE_ENTRYPOINT: 'claude-desktop', HOME: '/h', CLD_HELP_STATE_DIR: '/state' })
+  mock.env(on, { CLAUDE_CODE_ENTRYPOINT: 'claude-desktop', HOME: '/h', CLD_HELP_STATE_DIR: '/state', CADENCE_LANG: lang })
   const calls: Call[] = []
   const mcp = { n: 0 }
   const meter = { pct: 32.4 }
@@ -81,13 +83,13 @@ function host(on: On, opts: { windows?: boolean; cld?: 'ok' | 'missing' } = {}) 
     const body = { plan: { windows: [{ label: 'Weekly - Fable', percentUsed: 61, resetsAt: '2026-11-19T20:00:00.813Z' }, { label: 'Weekly - all models', percentUsed: 32 }], extraUsage: { enabled: false } } }
     return { value: { isError: false, content: [{ type: 'text', text: JSON.stringify(body) }] } }
   })
-  on('fs.read', () => ({ value: JSON.stringify(DASH) }))
+  on('fs.read', () => ({ value: JSON.stringify({ ...DASH, lang }) }))
   on('process.run', (_, e) => {
     const stdin = (e as { init?: { stdin?: string } }).init?.stdin
     calls.push({ argv: e.argv, ...(stdin !== undefined ? { stdin } : {}) })
     if (opts.cld === 'missing') return { value: { exitCode: 127, stdout: '', stderr: 'cld introuvable', isStdoutTruncated: false, isStderrTruncated: false } }
     const sub = e.argv.slice(2).join(' ')
-    const out = sub === 'report --format md' ? '**Cadence** semaine 34 % → 91 %\n' : sub === 'api dashboard' ? JSON.stringify(DASH) : ''
+    const out = sub === 'report --format md' ? '**Cadence** semaine 34 % → 91 %\n' : sub === 'api dashboard' ? JSON.stringify({ ...DASH, lang }) : ''
     return { value: { exitCode: 0, stdout: out, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
   })
   return { clock, calls, mcp, meter, ingests: () => calls.filter(c => c.argv[2] === 'ingest-usage') }
@@ -260,4 +262,38 @@ test('the prompt hint carries the compact reading and a warning on danger', asyn
   const button = await ui.find({ type: 'Button', key: 'cadence' })
   expect(button?.props.label).toMatch(/^⚠ [▁-█]{3} 34 % → 91 %$/)
   await ui.unmount()
+})
+
+test('with lang "en" the pane, the hint and /quota speak English', async ($, on) => {
+  const h = host(on, { windows: true, lang: 'en' })
+  await $.session.start(START)
+  await h.clock.settle()
+  const ui = await $.ui.mount({
+    plugin: 'cld-help',
+    surface: 'desktop',
+    component: 'Pane',
+    requestId: 'cld-help',
+    props: { title: 'Cadence', isFocused: false, bodyColumns: 60, placement: 'dock', scroll: { offset: 0, bodyRows: 30 }, view: {} },
+  })
+  expect(await ui.find({ type: 'Text', text: /34% → 91%/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /range 80 to 120%/ })).toBeDefined()
+  expect((await ui.find({ type: 'Button', key: 'open' }))?.props.label).toBe('Open Cadence')
+  expect((await ui.find({ type: 'Button', key: 'refresh' }))?.props.label).toBe('Refresh')
+  await ui.unmount()
+  const hint = await $.ui.mount({
+    plugin: 'cld-help',
+    surface: 'desktop',
+    component: 'PromptHint',
+    props: { isDraft: false, isWorking: false, hint: 'engine hint' },
+  })
+  expect((await hint.find({ type: 'Button', key: 'cadence' }))?.props.label).toMatch(/^⚠ [▁-█]{3} 34% → 91%$/)
+  await hint.unmount()
+})
+
+test('/quota explains the install in English when cld is missing and the language is English', async ($, on) => {
+  const h = host(on, { cld: 'missing', lang: 'en' })
+  await $.session.start(START)
+  await h.clock.settle()
+  const r = await $.command.run(QUOTA)
+  expect(JSON.stringify(r)).toContain('was not found')
 })

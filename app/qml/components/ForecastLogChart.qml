@@ -41,7 +41,7 @@ Item {
                 ctx.lineWidth = 1
                 ctx.beginPath(); ctx.moveTo(chart.padL, y); ctx.lineTo(W - chart.padR, y); ctx.stroke()
                 ctx.fillStyle = C.css(Theme.text3)
-                ctx.fillText(v === 100 ? "100 %" : String(v), chart.padL - 8, y + 4)
+                ctx.fillText(v === 100 ? Fmt.pct(100) : String(v), chart.padL - 8, y + 4)
             }
             const ds = [chart.t0].concat(Fmt.dayStarts(chart.t0, chart.t1)).concat([chart.t1])
             ctx.textAlign = "center"
@@ -80,7 +80,7 @@ Item {
                 ctx.fillStyle = C.css(Theme.ok)
                 ctx.textAlign = "right"
                 ctx.font = "600 11px Inter"
-                ctx.fillText("final " + Fmt.pct(chart.log.final_pct), W - chart.padR, y - 6)
+                ctx.fillText(qsTr("final %1").arg(Fmt.pct(chart.log.final_pct)), W - chart.padR, y - 6)
             }
         }
     }

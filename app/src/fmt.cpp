@@ -22,6 +22,18 @@ Fmt::Fmt(QObject *parent)
 
 Fmt *Fmt::instance() { return g_fmt; }
 
+void Fmt::setLanguage(const QString &lang)
+{
+    const bool en = lang == QLatin1String("en");
+    const QString norm = en ? QStringLiteral("en") : QStringLiteral("fr");
+    if (norm == m_lang)
+        return;
+    m_lang = norm;
+    m_loc = en ? QLocale(QLocale::English, QLocale::UnitedStates) : QLocale(QLocale::French, QLocale::France);
+    m_loc.setNumberOptions(QLocale::DefaultNumberOptions);
+    emit languageChanged();
+}
+
 Fmt *Fmt::create(QQmlEngine *, QJSEngine *)
 {
     QQmlEngine::setObjectOwnership(g_fmt, QQmlEngine::CppOwnership);
@@ -67,7 +79,7 @@ QString Fmt::pct(const QVariant &v, int decimals) const
 {
     if (!valid(v))
         return DASH;
-    return num(v, decimals) + NNB + QLatin1Char('%');
+    return num(v, decimals) + (m_lang == QLatin1String("en") ? QString() : NNB) + QLatin1Char('%');
 }
 
 QString Fmt::signedNum(const QVariant &v, int decimals) const
@@ -102,14 +114,16 @@ QString Fmt::usd(const QVariant &v) const
     if (!valid(v))
         return DASH;
     const double d = v.toDouble();
-    return num(d, std::fabs(d) < 100 ? (std::fabs(d) < 10 ? 2 : 1) : 0) + NB + QLatin1Char('$');
+    const QString n = num(d, std::fabs(d) < 100 ? (std::fabs(d) < 10 ? 2 : 1) : 0);
+    return m_lang == QLatin1String("en") ? QLatin1Char('$') + n : n + NB + QLatin1Char('$');
 }
 
 QString Fmt::eur(const QVariant &v, int decimals) const
 {
     if (!valid(v))
         return DASH;
-    return num(v, decimals) + NB + QStringLiteral("€");
+    const QString n = num(v, decimals);
+    return m_lang == QLatin1String("en") ? QStringLiteral("€") + n : n + NB + QStringLiteral("€");
 }
 
 QString Fmt::compact(const QVariant &v) const
@@ -133,12 +147,12 @@ QString Fmt::bytes(const QVariant &v) const
         return DASH;
     const double d = v.toDouble();
     if (d >= 1e9)
-        return num(d / 1e9, 1) + NB + QStringLiteral("Go");
+        return num(d / 1e9, 1) + NB + tr("Go");
     if (d >= 1e6)
-        return num(d / 1e6, 1) + NB + QStringLiteral("Mo");
+        return num(d / 1e6, 1) + NB + tr("Mo");
     if (d >= 1e3)
-        return num(d / 1e3, 0) + NB + QStringLiteral("ko");
-    return num(d, 0) + NB + QStringLiteral("o");
+        return num(d / 1e3, 0) + NB + tr("ko");
+    return num(d, 0) + NB + tr("o");
 }
 
 QString Fmt::factor(const QVariant &v) const
@@ -157,12 +171,10 @@ QString Fmt::duration(const QVariant &seconds) const
     const qint64 h = (s % 86400) / 3600;
     const qint64 m = (s % 3600) / 60;
     if (d > 0)
-        return h > 0 ? QStringLiteral("%1%2j %3%4h").arg(d).arg(NB).arg(h).arg(NB)
-                     : QStringLiteral("%1%2j").arg(d).arg(NB);
+        return h > 0 ? tr("%1 j %2 h").arg(d).arg(h) : tr("%1 j").arg(d);
     if (h > 0)
-        return m > 0 ? QStringLiteral("%1%2h %3").arg(h).arg(NB).arg(m, 2, 10, QLatin1Char('0'))
-                     : QStringLiteral("%1%2h").arg(h).arg(NB);
-    return QStringLiteral("%1%2min").arg(std::max<qint64>(1, m)).arg(NB);
+        return m > 0 ? tr("%1 h %2").arg(h).arg(m, 2, 10, QLatin1Char('0')) : tr("%1 h").arg(h);
+    return tr("%1 min").arg(std::max<qint64>(1, m));
 }
 
 QString Fmt::hours(const QVariant &h) const
@@ -179,8 +191,8 @@ QString Fmt::relative(const QVariant &ts, const QVariant &now) const
         return DASH;
     const double delta = ts.toDouble() - now.toDouble();
     if (std::fabs(delta) < 60)
-        return QStringLiteral("à l'instant");
-    return delta > 0 ? QStringLiteral("dans ") + duration(delta) : QStringLiteral("il y a ") + duration(-delta);
+        return tr("à l'instant");
+    return delta > 0 ? tr("dans %1").arg(duration(delta)) : tr("il y a %1").arg(duration(-delta));
 }
 
 QString Fmt::time(const QVariant &ts) const
@@ -189,8 +201,8 @@ QString Fmt::time(const QVariant &ts) const
         return DASH;
     const QTime t = local(ts).time();
     if (t.minute() == 0)
-        return QStringLiteral("%1%2h").arg(t.hour()).arg(NB);
-    return QStringLiteral("%1%2h%3%4").arg(t.hour()).arg(NB).arg(NB).arg(t.minute(), 2, 10, QLatin1Char('0'));
+        return tr("%1 h", "clock time, on the hour").arg(t.hour());
+    return tr("%1 h %2", "clock time with minutes").arg(t.hour()).arg(t.minute(), 2, 10, QLatin1Char('0'));
 }
 
 QString Fmt::weekday(const QVariant &ts) const
@@ -233,14 +245,14 @@ QString Fmt::dateTime(const QVariant &ts) const
 {
     if (!valid(ts))
         return DASH;
-    return day(ts) + QStringLiteral(" à ") + time(ts);
+    return tr("%1 à %2").arg(day(ts), time(ts));
 }
 
 QString Fmt::date(const QVariant &ts) const
 {
     if (!valid(ts))
         return DASH;
-    return local(ts).date().toString(QStringLiteral("dd/MM/yyyy"));
+    return local(ts).date().toString(tr("dd/MM/yyyy"));
 }
 
 QString Fmt::isoDate(const QVariant &ts) const
@@ -315,13 +327,13 @@ double Fmt::parseDate(const QString &text) const
 
 QString Fmt::family(const QString &f) const
 {
-    static const QHash<QString, QString> names{
+    const QHash<QString, QString> names{
         {QStringLiteral("fable"), QStringLiteral("Fable")},
         {QStringLiteral("opus"), QStringLiteral("Opus")},
         {QStringLiteral("sonnet"), QStringLiteral("Sonnet")},
         {QStringLiteral("haiku"), QStringLiteral("Haiku")},
-        {QStringLiteral("other"), QStringLiteral("Autre")},
-        {QStringLiteral("non_local"), QStringLiteral("Hors de cette machine")},
+        {QStringLiteral("other"), tr("Autre")},
+        {QStringLiteral("non_local"), tr("Hors de cette machine")},
     };
     const auto it = names.constFind(f);
     if (it != names.cend())
@@ -331,13 +343,13 @@ QString Fmt::family(const QString &f) const
 
 QString Fmt::effort(const QString &e) const
 {
-    static const QHash<QString, QString> names{
-        {QStringLiteral("low"), QStringLiteral("faible")},
-        {QStringLiteral("medium"), QStringLiteral("moyen")},
-        {QStringLiteral("high"), QStringLiteral("élevé")},
-        {QStringLiteral("xhigh"), QStringLiteral("très élevé")},
-        {QStringLiteral("max"), QStringLiteral("max")},
-        {QStringLiteral("unknown"), QStringLiteral("inconnu")},
+    const QHash<QString, QString> names{
+        {QStringLiteral("low"), tr("faible")},
+        {QStringLiteral("medium"), tr("moyen")},
+        {QStringLiteral("high"), tr("élevé")},
+        {QStringLiteral("xhigh"), tr("très élevé")},
+        {QStringLiteral("max"), tr("max")},
+        {QStringLiteral("unknown"), tr("inconnu")},
     };
     return names.value(e, e);
 }
@@ -347,14 +359,14 @@ QString Fmt::mode(const QString &m) const
     const qsizetype colon = m.indexOf(QLatin1Char(':'));
     if (colon < 0)
         return family(m);
-    return family(m.left(colon)) + QStringLiteral(" · effort ") + effort(m.mid(colon + 1));
+    return family(m.left(colon)) + tr(" · effort ") + effort(m.mid(colon + 1));
 }
 
 QString Fmt::entrypoint(const QString &e) const
 {
-    static const QHash<QString, QString> names{
+    const QHash<QString, QString> names{
         {QStringLiteral("claude-desktop"), QStringLiteral("Claude Desktop")},
-        {QStringLiteral("cli"), QStringLiteral("Terminal")},
+        {QStringLiteral("cli"), tr("Terminal")},
         {QStringLiteral("claude-vscode"), QStringLiteral("VS Code")},
         {QStringLiteral("sdk-ts"), QStringLiteral("SDK")},
         {QStringLiteral("sdk-py"), QStringLiteral("SDK")},
@@ -364,11 +376,11 @@ QString Fmt::entrypoint(const QString &e) const
 
 QString Fmt::regime(const QString &r) const
 {
-    static const QHash<QString, QString> names{
-        {QStringLiteral("busy"), QStringLiteral("Semaine de cours")},
-        {QStringLiteral("free"), QStringLiteral("Vacances")},
-        {QStringLiteral("normal"), QStringLiteral("Semaine normale")},
-        {QStringLiteral("away"), QStringLiteral("Absence")},
+    const QHash<QString, QString> names{
+        {QStringLiteral("busy"), tr("Semaine de cours")},
+        {QStringLiteral("free"), tr("Vacances")},
+        {QStringLiteral("normal"), tr("Semaine normale")},
+        {QStringLiteral("away"), tr("Absence")},
     };
     return names.value(r, r);
 }

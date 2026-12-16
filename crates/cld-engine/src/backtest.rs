@@ -160,10 +160,15 @@ pub(crate) fn accuracy(points: &[Point], hy: &Hyper) -> Accuracy {
     acc.skill_vs_linear =
         acc.rows.iter().find(|r| r.offset_h == 72 && r.mae > 0.0).map(|r| r3(r.mae_linear / r.mae));
     acc.note = if ev == 0 {
-        "Pas encore assez d'historique pour mesurer la précision : il faut des semaines complètes dont la fin a été mesurée, précédées d'au moins deux autres.".into()
+        trs!(
+            "Pas encore assez d'historique pour mesurer la précision : il faut des semaines complètes dont la fin a été mesurée, précédées d'au moins deux autres.",
+            "Not enough history yet to measure accuracy: it takes full weeks whose end was measured, preceded by at least two others."
+        )
+        .into()
     } else {
-        format!(
-            "Évaluation glissante sur {ev} semaine(s) passée(s), comparée à la demande hors remplissage final volontaire."
+        tr!(
+            "Évaluation glissante sur {ev} semaine(s) passée(s), comparée à la demande hors remplissage final volontaire.",
+            "Rolling evaluation over {ev} past week(s), compared with demand excluding deliberate end-of-week filling."
         )
     };
     acc

@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use anyhow::{bail, Result};
-use cld_engine::MeterSample;
+use cld_engine::{tr, trs, MeterSample};
 use rusqlite::params;
 
 use crate::aggregate::{self, Ev, Rates};
@@ -12,16 +12,18 @@ use crate::model::*;
 use crate::pipeline::{self, Core, WEEK};
 use crate::util;
 
-pub const PTS_NOTE: &str = "Points estimés depuis les jetons locaux ; l'usage hors de cette machine n'est pas compté.";
+pub fn pts_note() -> &'static str {
+    trs!("Points estimés depuis les jetons locaux ; l'usage hors de cette machine n'est pas compté.", "Points estimated from local tokens; usage outside this machine is not counted.")
+}
 
 pub fn effort_label(e: &str) -> String {
     match e {
-        "low" => "faible",
-        "medium" => "moyen",
-        "high" => "élevé",
-        "xhigh" => "très élevé",
+        "low" => trs!("faible", "low"),
+        "medium" => trs!("moyen", "medium"),
+        "high" => trs!("élevé", "high"),
+        "xhigh" => trs!("très élevé", "very high"),
         "max" => "max",
-        _ => "inconnu",
+        _ => trs!("inconnu", "unknown"),
     }
     .into()
 }
@@ -37,7 +39,7 @@ pub fn entrypoint_label(e: &str) -> String {
         "claude-desktop" => "Claude Desktop".into(),
         "claude-vscode" => "VS Code".into(),
         "sdk-cli" | "sdk-ts" | "sdk-py" => "SDK".into(),
-        "" => "inconnu".into(),
+        "" => trs!("inconnu", "unknown").into(),
         o => o.into(),
     }
 }
@@ -123,7 +125,7 @@ pub const BREAKDOWN_BY: [&str; 10] = ["model", "family", "effort", "mode", "proj
 
 pub fn breakdown(core: &Core, from: i64, to: i64, by: &str, limit: Option<usize>) -> Result<Breakdown> {
     if !BREAKDOWN_BY.contains(&by) {
-        bail!("--by doit être l'un de: {}", BREAKDOWN_BY.join(", "));
+        bail!(tr!("--by doit être l'un de: {}", "--by must be one of: {}", BREAKDOWN_BY.join(", ")));
     }
     let ev = aggregate::load_events(&core.conn, from, to)?;
     let r = rates(core);
@@ -185,7 +187,7 @@ pub fn breakdown(core: &Core, from: i64, to: i64, by: &str, limit: Option<usize>
     if let Some(n) = limit {
         out.truncate(n);
     }
-    Ok(Breakdown { from, to, by: by.into(), total: total.total(), rows: out, note: PTS_NOTE.into() })
+    Ok(Breakdown { from, to, by: by.into(), total: total.total(), rows: out, note: pts_note().into() })
 }
 
 /// Positive increments of a meter between consecutive samples: (from_ts, to_ts, points).
@@ -239,7 +241,7 @@ fn bucket_of(starts: &[i64], ts: i64) -> Option<usize> {
 
 pub fn timeline(core: &Core, from: i64, to: i64, bucket: &str) -> Result<Timeline> {
     if bucket != "hour" && bucket != "day" {
-        bail!("--bucket doit être hour ou day");
+        bail!(trs!("--bucket doit être hour ou day", "--bucket must be hour or day"));
     }
     let starts = bucket_starts(core, from, to, bucket);
     let mut pts: Vec<TimelinePoint> = starts.iter().map(|&ts| TimelinePoint { ts, ..Default::default() }).collect();
@@ -301,7 +303,7 @@ pub fn timeline(core: &Core, from: i64, to: i64, bucket: &str) -> Result<Timelin
 
 pub fn sessions(core: &Core, from: i64, to: i64, sort: &str, limit: usize) -> Result<Sessions> {
     if !matches!(sort, "pts" | "cost" | "start") {
-        bail!("--sort doit être pts, cost ou start");
+        bail!(trs!("--sort doit être pts, cost ou start", "--sort must be pts, cost or start"));
     }
     let ev = aggregate::load_events(&core.conn, from, to)?;
     let r = rates(core);
@@ -462,10 +464,10 @@ pub fn forecast_log(core: &Core, now: i64, meter: &str, window_end: i64) -> Resu
 
 pub fn calendar_add(core: &Core, from: i64, to: i64, regime: &str, label: &str) -> Result<CalendarList> {
     if !matches!(regime, "busy" | "free" | "away" | "intense") {
-        bail!("--regime doit être busy, free, away ou intense");
+        bail!(trs!("--regime doit être busy, free, away ou intense", "--regime must be busy, free, away or intense"));
     }
     if to <= from {
-        bail!("--to doit être après --from");
+        bail!(trs!("--to doit être après --from", "--to must be after --from"));
     }
     core.conn.execute("INSERT INTO calendar(start_ts, end_ts, regime, label) VALUES(?1, ?2, ?3, ?4)", params![from, to, regime, label])?;
     Ok(CalendarList { rows: pipeline::calendar_rows(&core.conn)? })
@@ -474,9 +476,9 @@ pub fn calendar_add(core: &Core, from: i64, to: i64, regime: &str, label: &str) 
 /// Set the mode of one local day ("normal" removes it). Replaces whatever day mode the day had.
 pub fn day_set(core: &Core, date: &str, mode: &str) -> Result<DaySet> {
     if !matches!(mode, "normal" | "intense" | "away") {
-        bail!("--mode doit être normal, intense ou away");
+        bail!(trs!("--mode doit être normal, intense ou away", "--mode must be normal, intense or away"));
     }
-    let d: jiff::civil::Date = date.trim().parse().map_err(|_| anyhow::anyhow!("--date doit être AAAA-MM-JJ"))?;
+    let d: jiff::civil::Date = date.trim().parse().map_err(|_| anyhow::anyhow!(trs!("--date doit être AAAA-MM-JJ", "--date must be YYYY-MM-DD")))?;
     let key = d.to_string();
     let (start, end) = pipeline::day_bounds(core, d);
     let tx = core.conn.unchecked_transaction()?;
@@ -552,11 +554,11 @@ pub fn parse_expiry(core: &Core, raw: &str) -> Result<i64> {
     let s = raw.trim();
     if let Ok(ts) = s.parse::<i64>() {
         if ts <= 0 {
-            bail!("--expires doit être une date à venir");
+            bail!(trs!("--expires doit être une date à venir", "--expires must be a future date"));
         }
         return Ok(if ts > 100_000_000_000 { ts / 1000 } else { ts });
     }
-    let bad = || anyhow::anyhow!("--expires doit être des secondes Unix, AAAA-MM-JJ ou « AAAA-MM-JJ HH:MM »");
+    let bad = || anyhow::anyhow!(trs!("--expires doit être des secondes Unix, AAAA-MM-JJ ou « AAAA-MM-JJ HH:MM »", "--expires must be Unix seconds, YYYY-MM-DD or \"YYYY-MM-DD HH:MM\""));
     let (date, time) = match s.split_once(|c: char| c == ' ' || c == 'T') {
         Some((d, t)) => (d, Some(t)),
         None => (s, None),
@@ -579,17 +581,17 @@ pub fn parse_expiry(core: &Core, raw: &str) -> Result<i64> {
 /// Declare `count` limit resets of one kind ("weekly", "fable", ...) with the same expiry.
 pub fn reset_add(core: &Core, kind: &str, expires: Option<&str>, count: u32, now: i64) -> Result<GrantList> {
     let Some(kind) = pipeline::grant_kind(kind) else {
-        bail!("--kind doit être weekly (toute la semaine) ou un modèle, par exemple fable");
+        bail!(trs!("--kind doit être weekly (toute la semaine) ou un modèle, par exemple fable", "--kind must be weekly (the whole week) or a model, for example fable"));
     };
     let expires_at = match expires.map(str::trim).filter(|e| !e.is_empty()) {
         Some(e) => Some(parse_expiry(core, e)?),
         None => None,
     };
     if expires_at.is_some_and(|x| x <= now) {
-        bail!("--expires est déjà passé");
+        bail!(trs!("--expires est déjà passé", "--expires is already in the past"));
     }
     if !(1..=20).contains(&count) {
-        bail!("--count doit être entre 1 et 20");
+        bail!(trs!("--count doit être entre 1 et 20", "--count must be between 1 and 20"));
     }
     for _ in 0..count {
         core.conn.execute("INSERT INTO reset_grant(kind, expires_at, created_at) VALUES(?1, ?2, ?3)", params![kind, expires_at, now])?;
@@ -600,7 +602,7 @@ pub fn reset_add(core: &Core, kind: &str, expires: Option<&str>, count: u32, now
 pub fn reset_remove(core: &Core, id: i64, now: i64) -> Result<GrantList> {
     let n = core.conn.execute("DELETE FROM reset_grant WHERE id = ?1", [id])?;
     if n == 0 {
-        bail!("reset {id} introuvable");
+        bail!(tr!("reset {id} introuvable", "reset {id} not found"));
     }
     reset_list(core, now)
 }
@@ -611,9 +613,9 @@ pub fn reset_remove(core: &Core, id: i64, now: i64) -> Result<GrantList> {
 pub fn reset_plan(core: &Core, id: i64, date: Option<&str>, now: i64) -> Result<GrantList> {
     let day = match date.map(str::trim).filter(|d| !d.is_empty()) {
         Some(d) => {
-            let d: jiff::civil::Date = d.parse().map_err(|_| anyhow::anyhow!("--date doit être AAAA-MM-JJ"))?;
+            let d: jiff::civil::Date = d.parse().map_err(|_| anyhow::anyhow!(trs!("--date doit être AAAA-MM-JJ", "--date must be YYYY-MM-DD")))?;
             if pipeline::day_bounds(core, d).1 <= now {
-                bail!("ce jour est déjà passé");
+                bail!(trs!("ce jour est déjà passé", "that day is already past"));
             }
             Some(d.to_string())
         }
@@ -621,7 +623,7 @@ pub fn reset_plan(core: &Core, id: i64, date: Option<&str>, now: i64) -> Result<
     };
     let n = core.conn.execute("UPDATE reset_grant SET planned_day = ?2 WHERE id = ?1 AND used_at IS NULL", params![id, day])?;
     if n == 0 {
-        bail!("reset {id} introuvable ou déjà utilisé");
+        bail!(tr!("reset {id} introuvable ou déjà utilisé", "reset {id} not found or already used"));
     }
     reset_list(core, now)
 }
@@ -634,7 +636,7 @@ pub fn reset_use(core: &Core, id: i64, undo: bool, now: i64) -> Result<GrantList
         core.conn.execute("UPDATE reset_grant SET used_at = ?2 WHERE id = ?1 AND used_at IS NULL", params![id, now])?
     };
     if n == 0 {
-        bail!("reset {id} introuvable{}", if undo { "" } else { " ou déjà utilisé" });
+        bail!(tr!("reset {id} introuvable{}", "reset {id} not found{}", if undo { "" } else { trs!(" ou déjà utilisé", " or already used") }));
     }
     reset_list(core, now)
 }
@@ -642,7 +644,7 @@ pub fn reset_use(core: &Core, id: i64, undo: bool, now: i64) -> Result<GrantList
 pub fn calendar_remove(core: &Core, id: i64) -> Result<CalendarList> {
     let n = core.conn.execute("DELETE FROM calendar WHERE id = ?1", [id])?;
     if n == 0 {
-        bail!("période {id} introuvable");
+        bail!(tr!("période {id} introuvable", "period {id} not found"));
     }
     Ok(CalendarList { rows: pipeline::calendar_rows(&core.conn)? })
 }

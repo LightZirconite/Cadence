@@ -61,9 +61,10 @@ pub(crate) fn advise(p: &PlanIn) -> PlanAdvice {
     }
     if used.len() < 3 {
         out.verdict = "insufficient_data".into();
-        out.title = "Pas encore assez d'historique".into();
-        out.body = format!(
+        out.title = trs!("Pas encore assez d'historique", "Not enough history yet").into();
+        out.body = tr!(
             "Il faut au moins 3 semaines complètes mesurées pour juger le plan (actuellement {}).",
+            "At least 3 full measured weeks are needed to assess the plan (currently {}).",
             used.len()
         );
         return out;
@@ -94,9 +95,10 @@ pub(crate) fn advise(p: &PlanIn) -> PlanAdvice {
     let nl_share = clampf(sdiv(nl, dm), 0.0, 1.0);
     let Some(cur) = cur else {
         out.verdict = "keep".into();
-        out.title = "Plan actuel inconnu".into();
-        out.body = format!(
+        out.title = trs!("Plan actuel inconnu", "Current plan unknown").into();
+        out.body = tr!(
             "Ta demande hebdo moyenne atteint {} du quota ; le plan « {} » n'est pas dans le catalogue.",
+            "Your average weekly demand reaches {} of the quota; the plan \"{}\" is not in the catalog.",
             fmt_fr::pct(out.mean_final_pct),
             p.input.current_plan
         );
@@ -163,9 +165,10 @@ pub(crate) fn advise(p: &PlanIn) -> PlanAdvice {
             Some(s) => {
                 out.verdict = "upgrade".into();
                 out.target_plan = Some(s.plan.clone());
-                out.title = format!("Passe à {}", label_of(&s.plan));
-                out.body = format!(
+                out.title = tr!("Passe à {}", "Switch to {}", label_of(&s.plan));
+                out.body = tr!(
                     "Tu as atteint la limite {} semaines sur {}. {} offrirait {} fois plus de quota pour {} de plus par mois.",
+                    "You hit the limit in {} of {} weeks. {} would give you {} times the quota for {} more per month.",
                     out.capped_windows,
                     used.len(),
                     label_of(&s.plan),
@@ -177,13 +180,18 @@ pub(crate) fn advise(p: &PlanIn) -> PlanAdvice {
                 // Already on the largest plan: there is nothing to change on the subscription.
                 // Say so plainly; the limit is managed by spreading the week, or by paying usage.
                 out.verdict = "keep".into();
-                out.title = format!("Garde {cur_label} : c'est déjà le plus grand forfait");
+                out.title = tr!("Garde {cur_label} : c'est déjà le plus grand forfait", "Keep {cur_label}: it is already the largest plan");
                 out.confidence = "high".into();
-                let extra = "si ces blocages te gênent, la seule marge en plus est l'usage supplémentaire (facturé à l'usage, dans les réglages de Claude)";
-                out.body = format!(
-                    "Tu as atteint la limite {} semaine{} sur {}. Il n'existe pas de forfait au-dessus : pour ne plus être bloqué, étale ta semaine en suivant le budget du jour ; {}.",
+                let extra = trs!(
+                    "si ces blocages te gênent, la seule marge en plus est l'usage supplémentaire (facturé à l'usage, dans les réglages de Claude)",
+                    "if these blocks bother you, the only extra room is extra usage (billed as you go, in Claude's settings)"
+                );
+                out.body = tr!(
+                    "Tu as atteint la limite {0} semaine{1} sur {2}. Il n'existe pas de forfait au-dessus : pour ne plus être bloqué, étale ta semaine en suivant le budget du jour ; {3}.",
+                    "You hit the limit in {0} of {2} week{1}. There is no larger plan: to avoid being blocked, spread your week by following the daily budget; {3}.",
                     out.capped_windows,
-                    if out.capped_windows > 1 { "s" } else { "" },
+                    // French pluralises the count of capped weeks, English the total
+                    if (if crate::lang::is_en() { used.len() } else { out.capped_windows as usize }) > 1 { "s" } else { "" },
                     used.len(),
                     extra
                 );
@@ -199,9 +207,15 @@ pub(crate) fn advise(p: &PlanIn) -> PlanAdvice {
             Some(s) => {
                 out.verdict = "downgrade".into();
                 out.target_plan = Some(s.plan.clone());
-                out.title = format!("{} suffirait : {} de moins par mois", label_of(&s.plan), fmt_fr::eur(-s.monthly_delta_eur));
-                out.body = format!(
+                out.title = tr!(
+                    "{} suffirait : {} de moins par mois",
+                    "{} would be enough: {} less per month",
+                    label_of(&s.plan),
+                    fmt_fr::eur(-s.monthly_delta_eur)
+                );
+                out.body = tr!(
                     "Avec {} tu aurais terminé en moyenne à {}, bloqué {} semaine(s) sur {}.",
+                    "With {} you would have finished at {} on average, blocked in {} of {} week(s).",
                     label_of(&s.plan),
                     fmt_fr::pct(s.mean_pct),
                     s.blocked_windows,
@@ -210,7 +224,7 @@ pub(crate) fn advise(p: &PlanIn) -> PlanAdvice {
             }
             None => {
                 out.verdict = "keep".into();
-                out.title = format!("Garde ton plan {cur_label}");
+                out.title = tr!("Garde ton plan {cur_label}", "Keep your {cur_label} plan");
                 out.body = String::new();
             }
         }
@@ -220,8 +234,9 @@ pub(crate) fn advise(p: &PlanIn) -> PlanAdvice {
     if !out.body.is_empty() {
         parts.push(out.body.clone());
     }
-    parts.push(format!(
+    parts.push(tr!(
         "Ta demande hebdo moyenne atteint {} du quota et tu laisses en moyenne {} inutilisés (≈ {} par mois).",
+        "Your average weekly demand reaches {} of the quota and you leave {} unused on average (≈ {} per month).",
         fmt_fr::pct(out.mean_final_pct),
         fmt_fr::pct(out.mean_unused_pct),
         fmt_fr::eur(out.unused_eur_per_month)
@@ -233,7 +248,7 @@ pub(crate) fn advise(p: &PlanIn) -> PlanAdvice {
         .map(|r| {
             format!(
                 "{} {}",
-                if r.regime == "busy" { "en semaine de cours" } else { "en vacances" },
+                if r.regime == "busy" { trs!("en semaine de cours", "in school weeks") } else { trs!("en vacances", "on holiday") },
                 fmt_fr::pct(r.mean_final_pct)
             )
         })
@@ -246,17 +261,19 @@ pub(crate) fn advise(p: &PlanIn) -> PlanAdvice {
     }
     let fills: Vec<f64> = used.iter().map(|w| w.fillup).filter(|f| *f >= FILLUP_MIN).collect();
     if !fills.is_empty() {
-        parts.push(format!(
-            "Tu as brûlé le reste avant le reset {} semaine{} sur {}, en moyenne {} points.",
+        parts.push(tr!(
+            "Tu as brûlé le reste avant le reset {0} semaine{1} sur {2}, en moyenne {3} points.",
+            "You burned what was left before the reset in {0} of {2} week{1}, {3} points on average.",
             fills.len(),
-            if fills.len() > 1 { "s" } else { "" },
+            if (if crate::lang::is_en() { used.len() } else { fills.len() }) > 1 { "s" } else { "" },
             used.len(),
             fmt_fr::amount(mean(&fills))
         ));
     }
     if p.beta0.is_some() && nl_share >= 0.05 {
-        parts.push(format!(
+        parts.push(tr!(
             "{} de ta consommation ne laisse aucune trace sur cette machine (sessions dans le cloud, web, mobile) : elle n'est visible que dans le compteur.",
+            "{} of your usage leaves no trace on this machine (cloud, web and mobile sessions): it only shows in the meter.",
             fmt_fr::pct((nl_share * 100.0).round())
         ));
     }
@@ -274,9 +291,10 @@ pub(crate) fn advise(p: &PlanIn) -> PlanAdvice {
             .max_by(|a, b| a.price_eur.total_cmp(&b.price_eur));
         if let Some(s) = next {
             if !s.fits {
-                let when = s.typical_block.as_ref().map(|t| format!(", typiquement {t}")).unwrap_or_default();
-                parts.push(format!(
+                let when = s.typical_block.as_ref().map(|t| tr!(", typiquement {t}", ", typically {t}")).unwrap_or_default();
+                parts.push(tr!(
                     "Avec {}, tu aurais été bloqué {} semaine(s) sur {}{}.",
+                    "With {}, you would have been blocked in {} of {} week(s){}.",
                     label_of(&s.plan),
                     s.blocked_windows,
                     s.windows,

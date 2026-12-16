@@ -182,7 +182,7 @@ pub fn import_desktop_history(conn: &Connection, path: &Path, cur_org: Option<&s
                 Ok(h) => h,
                 Err(e) => {
                     forget(conn, key);
-                    return Err(e).context("plan-usage-history.json illisible");
+                    return Err(e).context(cld_engine::trs!("plan-usage-history.json illisible", "plan-usage-history.json is unreadable"));
                 }
             }
         }
@@ -359,7 +359,7 @@ pub fn import_statusline(conn: &Connection, path: &Path, org: Option<&str>, forc
     if !path.exists() || (!changed(conn, "src.statusline", path) && !force) {
         return Ok(0);
     }
-    let v: serde_json::Value = serde_json::from_slice(&std::fs::read(path)?).context("rate-limits.json illisible")?;
+    let v: serde_json::Value = serde_json::from_slice(&std::fs::read(path)?).context(cld_engine::trs!("rate-limits.json illisible", "rate-limits.json is unreadable"))?;
     let ts = match v.get("timestamp").and_then(|t| t.as_f64()) {
         Some(t) if t > 1e11 => (t / 1000.0) as i64,
         Some(t) => t as i64,
@@ -465,12 +465,12 @@ struct SwitchUsage {
 /// Import the usage polls of the current account. Only `logs/switch.log` is opened.
 pub fn import_switch_log(conn: &Connection, switch_dir: &Path, acct: &Account) -> Result<(usize, usize)> {
     let path = switch_dir.join("logs/switch.log");
-    let email = acct.email.clone().context("adresse du compte courant inconnue (~/.claude.json)")?;
+    let email = acct.email.clone().context(cld_engine::trs!("adresse du compte courant inconnue (~/.claude.json)", "address of the current account unknown (~/.claude.json)"))?;
     let mut text = String::new();
     std::fs::File::open(&path)
-        .with_context(|| format!("{} introuvable", path.display()))?
+        .with_context(|| cld_engine::tr!("{} introuvable", "{} not found", path.display()))?
         .read_to_string(&mut text)
-        .context("switch.log illisible")?;
+        .context(cld_engine::trs!("switch.log illisible", "switch.log is unreadable"))?;
     let marker = "usage: ok ";
     let tx = conn.unchecked_transaction()?;
     let (mut kept, mut inserted) = (0, 0);

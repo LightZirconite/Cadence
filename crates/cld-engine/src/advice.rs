@@ -62,13 +62,13 @@ fn list_fr(names: &[String]) -> String {
     match names.len() {
         0 => String::new(),
         1 => names[0].clone(),
-        n => format!("{} et {}", names[..n - 1].join(", "), names[n - 1]),
+        n => tr!("{} et {}", "{} and {}", names[..n - 1].join(", "), names[n - 1]),
     }
 }
 
 fn day_name(d: &DayPlan, tz: &Tz, day_start_hour: u8) -> String {
     if d.when == "today" {
-        "aujourd'hui".into()
+        trs!("aujourd'hui", "today").into()
     } else {
         fmt_fr::weekday(tz.local(tz.rollover_before(d.start, day_start_hour)).wd).into()
     }
@@ -83,19 +83,19 @@ fn modes_clause(m: &MeterAdv, tz: &Tz, day_start_hour: u8) -> Option<String> {
     let (intense, away) = (of("intense"), of("away"));
     let mut parts = Vec::new();
     if intense.len() > 4 {
-        parts.push(format!("{} jours à fond", intense.len()));
+        parts.push(tr!("{} jours à fond", "all out for {} days", intense.len()));
     } else if !intense.is_empty() {
-        parts.push(format!("{} à fond", list_fr(&intense)));
+        parts.push(tr!("{} à fond", "all out on {}", list_fr(&intense)));
     }
     if away.len() > 4 {
-        parts.push(format!("absent {} jours", away.len()));
+        parts.push(tr!("absent {} jours", "away for {} days", away.len()));
     } else if !away.is_empty() {
-        parts.push(format!("absent {}", list_fr(&away)));
+        parts.push(tr!("absent {}", "away {}", list_fr(&away)));
     }
     if parts.is_empty() {
         None
     } else {
-        Some(parts.join(" et "))
+        Some(parts.join(trs!(" et ", " and ")))
     }
 }
 
@@ -113,22 +113,34 @@ fn day_sentences(m: &MeterAdv, tz: &Tz, day_start_hour: u8) -> Vec<String> {
         let now = fut.iter().map(|d| d.budget_pts).sum::<f64>() / n;
         let freed: f64 = fut.iter().map(|d| d.budget_pts - d.planned_pts).sum();
         if over >= 1.0 && now <= was - 0.5 && amount(was) != amount(now) {
-            out.push(format!(
+            out.push(tr!(
                 "Tu as dépassé de {} aujourd'hui : les jours suivants passent en moyenne de {} à {}",
+                "You went {} over today: the following days drop on average from {} to {}",
                 fmt_fr::points(over),
                 amount(was),
                 fmt_fr::points(now)
             ));
         } else if over < 0.0 && freed >= 1.0 && amount(next.budget_pts) != amount(next.planned_pts) {
-            let when = if next.start == t.end { "demain".to_string() } else { weekday(next) };
-            out.push(format!("Tu as {} d'avance : {} passe à {}", fmt_fr::points(freed), when, amount(next.budget_pts)));
+            let when = if next.start == t.end { trs!("demain", "tomorrow").to_string() } else { weekday(next) };
+            out.push(tr!(
+                "Tu as {} d'avance : {} passe à {}",
+                "You are {} ahead: {} goes up to {}",
+                fmt_fr::points(freed),
+                when,
+                amount(next.budget_pts)
+            ));
         }
     }
     let intense: Vec<&DayPlan> = m.days.iter().filter(|d| d.when != "past" && d.mode == "intense").collect();
     let room: f64 = intense.iter().map(|d| if d.when == "today" { m.pace.today_budget_pts } else { d.budget_pts }).sum();
     if !intense.is_empty() && room >= 1.0 {
         let names: Vec<String> = intense.iter().map(|d| weekday(d)).collect();
-        out.push(format!("{} à fond : tu peux y mettre {}", fmt_fr::capitalize(&list_fr(&names)), fmt_fr::points(room)));
+        out.push(tr!(
+            "{} à fond : tu peux y mettre {}",
+            "{} all out: you can put {} into it",
+            fmt_fr::capitalize(&list_fr(&names)),
+            fmt_fr::points(room)
+        ));
     }
     out
 }
@@ -138,8 +150,12 @@ pub(crate) fn no_data() -> Advice {
         tone: "info".into(),
         code: "no_data".into(),
         meter: String::new(),
-        title: "Pas encore de mesure du quota".into(),
-        body: "Aucune mesure du quota n'a encore été reçue : ouvre Claude ou lance une session pour en obtenir une.".into(),
+        title: trs!("Pas encore de mesure du quota", "No quota reading yet").into(),
+        body: trs!(
+            "Aucune mesure du quota n'a encore été reçue : ouvre Claude ou lance une session pour en obtenir une.",
+            "No quota reading has been received yet: open Claude or start a session to get one."
+        )
+        .into(),
         actions: Vec::new(),
     }
 }
@@ -168,15 +184,15 @@ pub(crate) fn advise(meters: &[MeterAdv], modes: &ModesOutput, tz: &Tz, now: i64
     let m = &meters[idx];
     let f = m.forecast;
     let p = m.pace;
-    let fin_txt = if m.weekly { "en fin de semaine" } else { "en fin de fenêtre" };
+    let fin_txt = if m.weekly { trs!("en fin de semaine", "at the end of the week") } else { trs!("en fin de fenêtre", "at the end of the window") };
     // The meter stops at 100: past it the forecast is demand that would be refused, so the
     // range does not print figures like "300 %".
     let range = if f.p10 >= 100.0 {
-        format!("au moins 100{}%", fmt_fr::NBSP)
+        tr!("au moins 100{}", "at least 100{}", fmt_fr::pct_sign())
     } else if f.p90 > 100.0 {
-        format!("entre {} et plus de 100{}%", pct(f.p10), fmt_fr::NBSP)
+        tr!("entre {} et plus de 100{}", "between {} and over 100{}", pct(f.p10), fmt_fr::pct_sign())
     } else {
-        format!("entre {} et {}", pct(f.p10), pct(f.p90))
+        tr!("entre {} et {}", "between {} and {}", pct(f.p10), pct(f.p90))
     };
     // For a scoped meter, the advice proposes a mode that does not count against it.
     let rec = if m.primary {
@@ -199,16 +215,16 @@ pub(crate) fn advise(meters: &[MeterAdv], modes: &ModesOutput, tz: &Tz, now: i64
         5 => {
             a.tone = "danger".into();
             a.code = "limit_reached".into();
-            a.title = format!("Limite atteinte · {}", m.label);
-            a.body = format!("Tu es à 100{}%. Reset {} ({}).", fmt_fr::NBSP, reset_rel, reset_abs);
+            a.title = tr!("Limite atteinte · {}", "Limit reached · {}", m.label);
+            a.body = tr!("Tu es à 100{}. Reset {} ({}).", "You are at 100{}. Resets {} ({}).", fmt_fr::pct_sign(), reset_rel, reset_abs);
             let fallback = modes
                 .rows
                 .iter()
                 .find(|r| r.verdict == "ok" && !r.rates.iter().any(|x| x.meter == m.key))
                 .map(|r| r.label.clone());
             a.actions.push(match fallback {
-                Some(l) => format!("Passe sur {l} en attendant"),
-                None => format!("Attends le reset ({reset_rel})"),
+                Some(l) => tr!("Passe sur {l} en attendant", "Switch to {l} in the meantime"),
+                None => tr!("Attends le reset ({reset_rel})", "Wait for the reset ({reset_rel})"),
             });
         }
         4 | 3 => {
@@ -218,62 +234,70 @@ pub(crate) fn advise(meters: &[MeterAdv], modes: &ModesOutput, tz: &Tz, now: i64
                 match f.hit_ts_p50 {
                     Some(t) => {
                         let (d, h) = fmt_fr::day_and_hour(tz, t, now);
-                        format!("100{}% atteint {} vers {}", fmt_fr::NBSP, d, h)
+                        tr!("100{} atteint {} vers {}", "100{} reached {} around {}", fmt_fr::pct_sign(), d, h)
                     }
-                    None => format!("Tu vas dépasser 100{}%", fmt_fr::NBSP),
+                    None => tr!("Tu vas dépasser 100{}", "You will go over 100{}", fmt_fr::pct_sign()),
                 }
             } else {
-                format!("Risque d'atteindre la limite : {}", pct((f.p_hit * 100.0).round()))
+                tr!("Risque d'atteindre la limite : {}", "Risk of reaching the limit: {}", pct((f.p_hit * 100.0).round()))
             };
             let cl = clause.as_ref().map(|c| format!(", {c},")).unwrap_or_default();
             a.body = if f.p50 > 100.0 {
-                format!(
+                tr!(
                     "À ton rythme habituel{cl} il te faudrait {} du quota d'ici le reset ({reset_abs}) : tu serais bloqué avant.",
+                    "At your usual pace{cl} you would need {} of the quota by the reset ({reset_abs}): you would be blocked before then.",
                     pct(f.p50)
                 )
             } else {
-                format!(
-                    "À ton rythme habituel{cl} la semaine finirait vers {} ({range}), avec {} de risque d'atteindre 100{}% avant le reset ({reset_abs}).",
+                tr!(
+                    "À ton rythme habituel{cl} la semaine finirait vers {} ({range}), avec {} de risque d'atteindre 100{} avant le reset ({reset_abs}).",
+                    "At your usual pace{cl} the week would end around {} ({range}), with a {} risk of reaching 100{} before the reset ({reset_abs}).",
                     pct(f.p50),
                     pct((f.p_hit * 100.0).round()),
-                    fmt_fr::NBSP
+                    fmt_fr::pct_sign()
                 )
             };
             // the pace of the last 24 hours, only when it tells another story than the usual rhythm
             let differs = |r: f64| p.runway_days_usual.is_none_or(|u| (r - u).abs() > f64::max(0.5, 0.25 * u));
             if let Some(r) = p.runway_days_recent.filter(|r| *r * 86_400.0 < (m.end - now) as f64 && differs(*r)) {
-                a.body.push_str(&format!(
-                    " Au rythme des dernières 24{}h, 100{}% {}.",
+                a.body.push_str(&tr!(
+                    " Au rythme des dernières 24{}h, 100{} {}.",
+                    " At the pace of the last 24{}h, 100{} {}.",
                     fmt_fr::NBSP,
-                    fmt_fr::NBSP,
+                    fmt_fr::pct_sign(),
                     fmt_fr::relative((r * 86_400.0).round() as i64)
                 ));
             }
             if let Some(t) = p.throttle.filter(|t| *t < 0.95) {
-                a.actions.push(format!("Réduis ton rythme de {}", pct(((1.0 - t) * 100.0).round())));
+                a.actions.push(tr!("Réduis ton rythme de {}", "Slow down by {}", pct(((1.0 - t) * 100.0).round())));
             }
             match (&modes.recommended, &modes.current) {
                 (Some(r), Some(c)) if m.primary && r == c => {
-                    a.actions.push(format!("Garde {} : ce mode tient jusqu'au reset", mode_label(modes, c)));
+                    a.actions.push(tr!("Garde {} : ce mode tient jusqu'au reset", "Keep {}: this mode lasts until the reset", mode_label(modes, c)));
                 }
                 _ => {
                     if let Some(r) = &rec {
-                        a.actions.push(format!("Passe en {r}"));
+                        a.actions.push(tr!("Passe en {r}", "Switch to {r}"));
                     }
                 }
             }
             a.actions.extend(day_lines);
             if p.days_remaining >= 1.0 {
-                a.actions.push(format!("Au plus {} par jour en moyenne jusqu'au reset", fmt_fr::points(p.max_pts_per_day)));
+                a.actions.push(tr!(
+                    "Au plus {} par jour en moyenne jusqu'au reset",
+                    "At most {} per day on average until the reset",
+                    fmt_fr::points(p.max_pts_per_day)
+                ));
             }
-            a.actions.push(format!("Budget pour aujourd'hui : {}", fmt_fr::points(p.today_budget_pts)));
+            a.actions.push(tr!("Budget pour aujourd'hui : {}", "Today's budget: {}", fmt_fr::points(p.today_budget_pts)));
         }
         2 => {
             a.tone = "opportunity".into();
             a.code = "burn_before_reset".into();
-            a.title = format!("{} points à utiliser avant {}", amount(m.waste()), reset_abs);
-            a.body = format!(
+            a.title = tr!("{} points à utiliser avant {}", "{} points to use before {}", amount(m.waste()), reset_abs);
+            a.body = tr!(
                 "Il reste {} et tu n'en consommeras qu'environ {} à ton rythme. Ce qui reste est perdu au reset.",
+                "{} is left and at your pace you will only use about {}. Whatever is left is lost at the reset.",
                 pct((100.0 - m.u).max(0.0)),
                 amount((f.p50 - m.u).max(0.0))
             );
@@ -283,35 +307,41 @@ pub(crate) fn advise(meters: &[MeterAdv], modes: &ModesOutput, tz: &Tz, now: i64
                 modes.rows.iter().find(|x| &x.mode == r).and_then(|x| x.rates.iter().find(|q| q.meter == m.key)).map(|q| q.pts_per_h)
             });
             a.actions.push(match (rate.filter(|r| *r > 0.0), &rec) {
-                (Some(r), Some(l)) => format!(
+                (Some(r), Some(l)) => tr!(
                     "Il faut environ {} points par heure : {} sessions {} en parallèle jusqu'au reset",
+                    "You need about {} points per hour: {} {} sessions in parallel until the reset",
                     amount(needed),
                     (needed / r).ceil().max(1.0) as u32,
                     l
                 ),
-                _ => format!("Il faut environ {} points par heure jusqu'au reset", amount(needed)),
+                _ => tr!("Il faut environ {} points par heure jusqu'au reset", "You need about {} points per hour until the reset", amount(needed)),
             });
         }
         1 => {
             a.tone = "opportunity".into();
             a.code = "under_use".into();
-            a.title = format!("Tu vas laisser environ {} inutilisés", pct(m.waste()));
-            a.body = format!(
+            a.title = tr!("Tu vas laisser environ {} inutilisés", "You will leave about {} unused", pct(m.waste()));
+            a.body = tr!(
                 "Projection {}{} : {} ({}).",
+                "Projection {}{}: {} ({}).",
                 fin_txt,
                 clause.as_ref().map(|c| format!(" ({c})")).unwrap_or_default(),
                 pct(f.p50),
                 range
             );
             if let Some(t) = p.throttle.filter(|t| *t > 1.0) {
-                a.actions.push(format!("Tu peux consommer {}× ton rythme habituel", fmt_fr::num(t, 1)));
+                a.actions.push(tr!("Tu peux consommer {}× ton rythme habituel", "You can use {}× your usual pace", fmt_fr::num(t, 1)));
             }
             if let Some(r) = &rec {
-                a.actions.push(format!("Mode conseillé : {r}"));
+                a.actions.push(tr!("Mode conseillé : {r}", "Suggested mode: {r}"));
             }
             a.actions.extend(day_lines);
             if p.days_remaining >= 1.0 && a.actions.len() < 2 {
-                a.actions.push(format!("Tu peux dépenser environ {} par jour jusqu'au reset", fmt_fr::points(p.max_pts_per_day)));
+                a.actions.push(tr!(
+                    "Tu peux dépenser environ {} par jour jusqu'au reset",
+                    "You can spend about {} per day until the reset",
+                    fmt_fr::points(p.max_pts_per_day)
+                ));
             }
             if let Some(mx) = &modes.mix {
                 if a.actions.len() < 3 {
@@ -322,9 +352,10 @@ pub(crate) fn advise(meters: &[MeterAdv], modes: &ModesOutput, tz: &Tz, now: i64
         _ => {
             a.tone = "ok".into();
             a.code = "on_track".into();
-            a.title = "Bon rythme".into();
-            a.body = format!(
+            a.title = trs!("Bon rythme", "On track").into();
+            a.body = tr!(
                 "Projection{} : {} {} ({}). Reset {}.",
+                "Projection{}: {} {} ({}). Resets {}.",
                 clause.as_ref().map(|c| format!(" ({c})")).unwrap_or_default(),
                 pct(f.p50),
                 fin_txt,

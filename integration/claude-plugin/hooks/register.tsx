@@ -21,9 +21,106 @@ const MIN_ATTEMPT_GAP_MS = 15_000 // a fleet of agents fires turn.complete many 
 const HEARTBEAT_MS = 600_000 // an unchanged reading is re-sent at most this often (keeps the sample fresh)
 const MISSING_RECHECK_MS = 600_000
 const FRESH_DASHBOARD_S = 240 // a dashboard.json younger than this is used as is
-const INSTALL_LINE = "Cadence : le programme « cld » est introuvable. Installez-le avec packaging/install.sh (dossier du projet CLD-HELP)."
 
 const view = atom({ plugin: 'cld-help', key: 'view' } as const, null)
+
+// ---------------------------------------------------------------------------------------------
+// Language. Every text shown here exists in French and English. The language is the `lang` of the
+// dashboard JSON (what `cld` resolved from CADENCE_LANG, its config and the system locale); until
+// a dashboard has been read, the same environment variables are consulted. English by default,
+// like `cld`.
+// ---------------------------------------------------------------------------------------------
+
+type Lang = 'fr' | 'en'
+let lang: Lang = 'en'
+
+function parseLang(raw: string | null | undefined): Lang | null {
+  const code = (raw ?? '').trim().toLowerCase().split(/[_.\-@]/)[0]
+  return code === 'fr' ? 'fr' : code === 'en' ? 'en' : null
+}
+
+/** CADENCE_LANG when it is fr or en, else the first non-empty of LC_ALL, LC_MESSAGES, LANG (French only when it is French). */
+async function detectLang($: EngineInterface): Promise<Lang> {
+  try {
+    const explicit = parseLang(await $.env.get('CADENCE_LANG'))
+    if (explicit) return explicit
+    for (const name of ['LC_ALL', 'LC_MESSAGES', 'LANG']) {
+      const v = await $.env.get(name)
+      if (v) return parseLang(v) === 'fr' ? 'fr' : 'en'
+    }
+  } catch {
+    /* keep the default */
+  }
+  return 'en'
+}
+
+const DAYS_BY_LANG: Record<Lang, string[]> = {
+  fr: ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'],
+  en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+}
+
+const STR = {
+  fr: {
+    installLine: 'Cadence : le programme « cld » est introuvable. Installez-le avec packaging/install.sh (dossier du projet CLD-HELP).',
+    now: 'maintenant',
+    day: 'j',
+    quota: 'Quota',
+    session: 'Session',
+    commandDescription: 'Quota Claude : mesures, prévision et conseil (local, sans appel au modèle)',
+    reportUnavailable: 'Cadence : rapport indisponible (voir « cld doctor »).',
+    unknownError: 'erreur inconnue',
+    usageError: 'get_usage a répondu par une erreur',
+    openApp: 'Ouvrir Cadence',
+    refresh: 'Rafraîchir',
+    loading: "Chargement des mesures… Si rien n'apparaît, lancez « cld doctor » dans un terminal.",
+    staleData: (min: number) => `données d'il y a ${min} min`,
+    upToDate: 'à jour',
+    noMeter: "Aucune mesure de quota pour l'instant.",
+    estimated: ' (estimé)',
+    oldReading: ' (mesure ancienne)',
+    range: (lo: number, hi: number) => `fourchette ${lo} à ${hi} %`,
+    resetIn: (d: string) => ` · reset dans ${d}`,
+    hit: (when: string, risk: number) => `100 % atteint ${when} (${risk} % de risque)`,
+    tightModes: 'Modes à la limite',
+    possibleModes: 'Modes possibles',
+    ofSession: 'de session',
+    running: 'En cours',
+    week: 'Semaine',
+    agents: (n: number) => ` · ${n} agents`,
+    chartAlt: 'Courbe de la semaine : mesure, rythme idéal et projection',
+  },
+  en: {
+    installLine: 'Cadence: the "cld" program was not found. Install it with packaging/install.sh (in the Cadence project folder).',
+    now: 'now',
+    day: 'd',
+    quota: 'Quota',
+    session: 'Session',
+    commandDescription: 'Claude quota: readings, forecast and advice (local, no model call)',
+    reportUnavailable: 'Cadence: report unavailable (see "cld doctor").',
+    unknownError: 'unknown error',
+    usageError: 'get_usage returned an error',
+    openApp: 'Open Cadence',
+    refresh: 'Refresh',
+    loading: 'Loading readings… If nothing shows up, run "cld doctor" in a terminal.',
+    staleData: (min: number) => `data from ${min} min ago`,
+    upToDate: 'up to date',
+    noMeter: 'No quota reading yet.',
+    estimated: ' (estimated)',
+    oldReading: ' (old reading)',
+    range: (lo: number, hi: number) => `range ${lo} to ${hi}%`,
+    resetIn: (d: string) => ` · resets in ${d}`,
+    hit: (when: string, risk: number) => `100% reached ${when} (${risk}% risk)`,
+    tightModes: 'Modes at the limit',
+    possibleModes: 'Possible modes',
+    ofSession: 'of session',
+    running: 'Running',
+    week: 'Week',
+    agents: (n: number) => ` · ${n} agents`,
+    chartAlt: 'Week curve: reading, ideal pace and forecast',
+  },
+}
+const str = () => STR[lang]
+const pct = (v: number): string => (lang === 'fr' ? `${v} %` : `${v}%`)
 
 // ---------------------------------------------------------------------------------------------
 // Shapes of the dashboard JSON we read (docs/spec/contract.md section 6). Every field is optional:
@@ -32,6 +129,7 @@ const view = atom({ plugin: 'cld-help', key: 'view' } as const, null)
 
 type Num = number | null | undefined
 type Dash = {
+  lang?: string
   generated_at?: Num
   engine?: {
     meters?: EngMeter[]
@@ -64,8 +162,7 @@ type LiveSession = { title?: string; project?: string; mode?: string; agents?: N
 
 const num = (v: Num, fallback = 0): number => (typeof v === 'number' && Number.isFinite(v) ? v : fallback)
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v))
-const fr1 = (v: number): string => v.toFixed(1).replace('.', ',')
-const DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi']
+const num1 = (v: number): string => (lang === 'fr' ? v.toFixed(1).replace('.', ',') : v.toFixed(1))
 const BARS = '▁▂▃▄▅▆▇█'
 
 function bar(pct: number, width = 20): string {
@@ -78,18 +175,21 @@ function glyph(pct: number): string {
 }
 
 function duration(seconds: number): string {
-  if (!(seconds > 0)) return 'maintenant'
+  if (!(seconds > 0)) return str().now
   const d = Math.floor(seconds / 86400)
   const h = Math.floor((seconds % 86400) / 3600)
   const m = Math.floor((seconds % 3600) / 60)
-  if (d > 0) return `${d} j ${h} h`
-  if (h > 0) return `${h} h ${String(m).padStart(2, '0')}`
+  if (d > 0) return `${d} ${str().day} ${h} h`
+  if (h > 0) return lang === 'fr' ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h ${m} min`
   return `${Math.max(1, m)} min`
 }
 
 function whenText(ts: number): string {
   const date = new Date(ts * 1000)
-  return `${DAYS[date.getDay()] ?? ''} vers ${date.getHours()} h`
+  const day = DAYS_BY_LANG[lang][date.getDay()] ?? ''
+  if (lang === 'fr') return `${day} vers ${date.getHours()} h`
+  const h = date.getHours()
+  return `${day} around ${h % 12 === 0 ? 12 : h % 12} ${h < 12 ? 'am' : 'pm'}`
 }
 
 function toneOf(raw: string | undefined): Tone {
@@ -198,7 +298,7 @@ function meterRow(m: EngMeter, nowS: number): MeterRow {
   const hit = f.hit_ts_p50
   return {
     key: m.key ?? '',
-    label: m.label ?? m.key ?? 'Quota',
+    label: m.label ?? m.key ?? str().quota,
     usedPct: num(m.used_pct_est, num(m.used_pct)),
     p10: num(f.p10),
     p50: num(f.p50),
@@ -223,7 +323,7 @@ function buildView(d: Dash, nowS: number): View {
     const end = Math.round(row.p50)
     hint = {
       glyphs: glyph(row.usedPct) + glyph((row.usedPct + row.p50) / 2) + glyph(row.p50),
-      text: `${used} % → ${end} %`,
+      text: `${pct(used)} → ${pct(end)}`,
       tone,
     }
   }
@@ -241,7 +341,7 @@ function buildView(d: Dash, nowS: number): View {
     .sort((a, b) => num(b.pts_per_h) - num(a.pts_per_h))
     .slice(0, 4)
     .map(s => ({
-      title: s.title || s.project || 'Session',
+      title: s.title || s.project || str().session,
       mode: s.mode ?? '',
       ptsPerH: num(s.pts_per_h),
       agents: num(s.agents, 1),
@@ -318,7 +418,7 @@ function markMissing($: EngineInterface, now: number): void {
   if (!missingNotified) {
     missingNotified = true
     try {
-      $.ui.toast(INSTALL_LINE)
+      $.ui.toast(str().installLine)
     } catch {
       /* a toast is a courtesy */
     }
@@ -360,7 +460,10 @@ async function dashboardPath($: EngineInterface): Promise<string | null> {
 function parseDash(text: string): Dash | null {
   try {
     const parsed: unknown = JSON.parse(text)
-    return parsed !== null && typeof parsed === 'object' && !('error' in parsed) ? (parsed as Dash) : null
+    if (parsed === null || typeof parsed !== 'object' || 'error' in parsed) return null
+    const dash = parsed as Dash
+    lang = parseLang(dash.lang) ?? lang
+    return dash
   } catch {
     return null
   }
@@ -435,7 +538,7 @@ function parseWindows(r: McpToolResult): { windows: Window[]; extra?: boolean } 
 
 /** A short, single-line reason (no path, no identifier longer than a word) for the diagnostics. */
 function reasonOf(err: unknown): string {
-  const text = err instanceof Error ? err.message : typeof err === 'string' ? err : 'erreur inconnue'
+  const text = err instanceof Error ? err.message : typeof err === 'string' ? err : str().unknownError
   return text.replace(/\s+/g, ' ').trim().slice(0, 80)
 }
 
@@ -444,7 +547,7 @@ function errorText(r: McpToolResult): string {
     const text = (block as { text?: unknown }).text
     if (block.type === 'text' && typeof text === 'string' && text.trim() !== '') return text
   }
-  return 'get_usage a répondu par une erreur'
+  return str().usageError
 }
 
 /**
@@ -573,12 +676,13 @@ export const register: Register = on => {
       probeRetryAt = 0
       probeLast = { status: 'waiting', windows: [] }
       stateFile = null
+      lang = await detectLang($)
       pendingFeed?.cancel()
       pendingFeed = null
       pendingFresh = false
       const fromEnv = await $.env.get('CLAUDE_CODE_ENTRYPOINT')
       entrypoint = fromEnv || entrypointOf(e.surface)
-      await $.command.register({ name: 'quota', description: 'Quota Claude : mesures, prévision et conseil (local, sans appel au modèle)' })
+      await $.command.register({ name: 'quota', description: str().commandDescription })
       feedTimer?.cancel()
       viewTimer?.cancel()
       feedTimer = $.clock.every(FEED_EVERY_MS, () => void feed($, false))
@@ -615,9 +719,9 @@ export const register: Register = on => {
   on('command.run', { command: 'quota' }, async $ => {
     void loadView($, false)
     const r = await cld($, ['report', '--format', 'md'], 20_000)
-    if (r.code === 127) return { text: INSTALL_LINE }
+    if (r.code === 127) return { text: str().installLine }
     const text = r.out.trim()
-    return { text: r.ok && text !== '' ? text : 'Cadence : rapport indisponible (voir « cld doctor »).' }
+    return { text: r.ok && text !== '' ? text : str().reportUnavailable }
   })
 
   on('ui.render', { component: 'PromptHint' }, async ($, e, next) => {
@@ -645,8 +749,8 @@ export const register: Register = on => {
 
     const buttons = (
       <Box marginTop={1} gap={2}>
-        <Button key="open" variant="primary" label="Ouvrir Cadence" onPress={() => void openApp($)} />
-        <Button key="refresh" variant="secondary" label="Rafraîchir" onPress={() => void refreshNow($)} />
+        <Button key="open" variant="primary" label={str().openApp} onPress={() => void openApp($)} />
+        <Button key="refresh" variant="secondary" label={str().refresh} onPress={() => void refreshNow($)} />
       </Box>
     )
 
@@ -654,7 +758,7 @@ export const register: Register = on => {
       return (
         <Box flexDirection="column" paddingX={1}>
           <Text bold>{PANE_TITLE}</Text>
-          <Text color="warning">{INSTALL_LINE}</Text>
+          <Text color="warning">{str().installLine}</Text>
           {buttons}
         </Box>
       )
@@ -663,7 +767,7 @@ export const register: Register = on => {
       return (
         <Box flexDirection="column" paddingX={1}>
           <Text bold>{PANE_TITLE}</Text>
-          <Text dimColor>Chargement des mesures… Si rien n'apparaît, lancez « cld doctor » dans un terminal.</Text>
+          <Text dimColor>{str().loading}</Text>
           {buttons}
         </Box>
       )
@@ -677,26 +781,26 @@ export const register: Register = on => {
       <Box flexDirection="column" paddingX={1} gap={1}>
         <Box justifyContent="space-between">
           <Text bold>{PANE_TITLE}</Text>
-          {old ? <Text color="warning">données d'il y a {ageMin} min</Text> : <Text dimColor>à jour</Text>}
+          {old ? <Text color="warning">{str().staleData(ageMin)}</Text> : <Text dimColor>{str().upToDate}</Text>}
         </Box>
 
-        {v.meters.length === 0 ? <Text dimColor>Aucune mesure de quota pour l'instant.</Text> : null}
+        {v.meters.length === 0 ? <Text dimColor>{str().noMeter}</Text> : null}
         {v.meters.map(m => (
           <Box key={m.key} flexDirection="column">
             <Text bold>
               {m.label}
-              {m.estimated ? ' (estimé)' : ''}
-              {m.stale ? ' (mesure ancienne)' : ''}
+              {m.estimated ? str().estimated : ''}
+              {m.stale ? str().oldReading : ''}
             </Text>
             <Text>
-              {bar(m.usedPct)} {Math.round(m.usedPct)} % → {Math.round(m.p50)} %
+              {bar(m.usedPct)} {pct(Math.round(m.usedPct))} → {pct(Math.round(m.p50))}
             </Text>
             <Text dimColor>
-              fourchette {Math.round(m.p10)} à {Math.round(m.p90)} %{m.resetIn ? ` · reset dans ${m.resetIn}` : ''}
+              {str().range(Math.round(m.p10), Math.round(m.p90))}{m.resetIn ? str().resetIn(m.resetIn) : ''}
             </Text>
             {m.hitText ? (
               <Text color={m.pHit >= 0.5 ? 'error' : 'warning'}>
-                100 % atteint {m.hitText} ({Math.round(m.pHit * 100)} % de risque)
+                {str().hit(m.hitText, Math.round(m.pHit * 100))}
               </Text>
             ) : null}
           </Box>
@@ -718,10 +822,10 @@ export const register: Register = on => {
 
         {v.modes.length > 0 ? (
           <Box flexDirection="column">
-            <Text bold>{v.modesAreTight ? 'Modes à la limite' : 'Modes possibles'}</Text>
+            <Text bold>{v.modesAreTight ? str().tightModes : str().possibleModes}</Text>
             {v.modes.map(m => (
               <Text key={m.label}>
-                {m.label} <Text dimColor>{m.hours} de session</Text>
+                {m.label} <Text dimColor>{m.hours} {str().ofSession}</Text>
               </Text>
             ))}
           </Box>
@@ -729,10 +833,10 @@ export const register: Register = on => {
 
         {v.sessions.length > 0 ? (
           <Box flexDirection="column">
-            <Text bold>En cours</Text>
+            <Text bold>{str().running}</Text>
             {v.sessions.map(s => (
               <Text key={`${s.title}|${s.mode}`}>
-                {s.title} <Text dimColor>{s.mode}{s.agents > 1 ? ` · ${s.agents} agents` : ''} · {fr1(s.ptsPerH)} pts/h</Text>
+                {s.title} <Text dimColor>{s.mode}{s.agents > 1 ? str().agents(s.agents) : ''} · {num1(s.ptsPerH)} pts/h</Text>
               </Text>
             ))}
           </Box>
@@ -741,7 +845,7 @@ export const register: Register = on => {
         {e.surface === 'terminal' ? (
           v.spark ? (
             <Box flexDirection="column">
-              <Text bold>Semaine</Text>
+              <Text bold>{str().week}</Text>
               <Text>
                 {v.spark.done}
                 <Text dimColor>{v.spark.ahead}</Text>
@@ -750,7 +854,7 @@ export const register: Register = on => {
           ) : null
         ) : v.svg ? (
           <Box flexDirection="column">
-            <Text bold>Semaine</Text>
+            <Text bold>{str().week}</Text>
             {renderSvg($, e, v.svg)}
           </Box>
         ) : null}
@@ -771,5 +875,5 @@ function renderSvg($: EngineInterface, e: Parameters<EngineInterface['ui']['reso
   const els = $.ui.resolve(e)
   if (!('Svg' in els)) return null
   const { Svg } = els
-  return <Svg source={source} alt="Courbe de la semaine : mesure, rythme idéal et projection" />
+  return <Svg source={source} alt={str().chartAlt} />
 }

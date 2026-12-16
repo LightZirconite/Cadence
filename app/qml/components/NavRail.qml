@@ -150,7 +150,7 @@ Rectangle {
                     icon: "refresh"
                     kind: "ghost"
                     compact: true
-                    tip: "Rafraîchir (Ctrl+R)"
+                    tip: qsTr("Rafraîchir (Ctrl+R)")
                     Layout.alignment: Qt.AlignCenter
                     onClicked: rail.refresh()
                 }

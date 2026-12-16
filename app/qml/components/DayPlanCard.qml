@@ -98,7 +98,7 @@ Card {
             plan.pendingId = -1
             plan.pendingDate = ""
             plan.pendingReset = ""
-            Backend.toast("Le jour n'a pas pu être modifié : " + message)
+            Backend.toast(qsTr("Le jour n'a pas pu être modifié : %1").arg(message))
         }
         function onDashboardChanged() {
             if (plan.pendingId < 0) { plan.pendingDate = ""; plan.pendingReset = ""; giveUp.stop() }
@@ -107,9 +107,9 @@ Card {
     // No new dashboard after the answer (the recomputation failed): back to what is known.
     Timer { id: giveUp; interval: 8000; onTriggered: { plan.pendingDate = ""; plan.pendingReset = "" } }
 
-    title: "Plan de la semaine"
-    subtitle: "Ce que tu peux dépenser chaque jour pour finir la semaine à " + Fmt.pct(target) + " · 1 point = 1 % du quota de la semaine"
-    info: "Chaque jour reçoit une part de ce qu'il reste, selon tes heures habituelles. Jours passés : ce que tu as consommé contre le plan. Aujourd'hui : dépensé, sur ce qui était prévu ce matin. Jours suivants : leur budget et le niveau du compteur en fin de journée si tu le respectes. Les jours où tu travailles d'habitude reçoivent plus. Le plan s'adapte : si tu dépenses plus aujourd'hui, les jours suivants baissent (« 9,0 → 8,0 »), et inversement."
+    title: qsTr("Plan de la semaine")
+    subtitle: qsTr("Ce que tu peux dépenser chaque jour pour finir la semaine à %1 · 1 point = 1 % du quota de la semaine").arg(Fmt.pct(target))
+    info: qsTr("Chaque jour reçoit une part de ce qu'il reste, selon tes heures habituelles. Jours passés : ce que tu as consommé contre le plan. Aujourd'hui : dépensé, sur ce qui était prévu ce matin. Jours suivants : leur budget et le niveau du compteur en fin de journée si tu le respectes. Les jours où tu travailles d'habitude reçoivent plus. Le plan s'adapte : si tu dépenses plus aujourd'hui, les jours suivants baissent (« 9,0 → 8,0 »), et inversement.")
 
     component ModeSwitch: Rectangle {
         id: sw
@@ -216,21 +216,20 @@ Card {
                         visible: cardHover.hovered && !pushSw.hovered && !awaySw.hovered && !resetSw.hovered
                         text: {
                             const d = dc.dd
-                            const pts = v => Fmt.num(v, 1) + "\u00a0pts"   // one decimal, like the card
+                            const pts = v => qsTr("%1\u00a0pts").arg(Fmt.num(v, 1))   // one decimal, like the card
                             const name = Fmt.dayLong(plan.dayTs(d)).split(" ")[0]
                             const Name = name.charAt(0).toUpperCase() + name.slice(1)
                             if (dc.past)
-                                return Name + " : " + pts(d.actual_pts) + " consommés pour " + pts(d.budget_pts)
-                                     + " prévus. Compteur en fin de journée : " + Fmt.pct(d.end_pct_expected) + "."
+                                return qsTr("%1 : %2 consommés pour %3 prévus. Compteur en fin de journée : %4.")
+                                    .arg(Name).arg(pts(d.actual_pts)).arg(pts(d.budget_pts)).arg(Fmt.pct(d.end_pct_expected))
                             if (dc.today)
-                                return "Aujourd'hui : " + pts(d.actual_pts) + " dépensés sur " + pts(dc.planned) + " prévus ce matin. Tu peux encore dépenser "
-                                     + pts(plan.todayLeft) + " d'ici la fin de la journée en restant sur la cible ; le compteur serait alors à "
-                                     + Fmt.pct(d.end_pct_budget) + "."
-                            let s = Name + " : budget de " + pts(d.budget_pts)
-                            if (dc.grant) s = Name + " : reset prévu ce matin-là, le compteur repart de zéro. Budget de " + pts(d.budget_pts)
-                            if (dc.moved) s += " (" + pts(dc.planned) + " prévus ce matin)"
-                            s += ". À ton rythme habituel tu en dépenserais " + pts(d.expected_pts)
-                               + ". En suivant le plan, le compteur serait à " + Fmt.pct(d.end_pct_budget) + " en fin de journée."
+                                return qsTr("Aujourd'hui : %1 dépensés sur %2 prévus ce matin. Tu peux encore dépenser %3 d'ici la fin de la journée en restant sur la cible ; le compteur serait alors à %4.")
+                                    .arg(pts(d.actual_pts)).arg(pts(dc.planned)).arg(pts(plan.todayLeft)).arg(Fmt.pct(d.end_pct_budget))
+                            let s = qsTr("%1 : budget de %2").arg(Name).arg(pts(d.budget_pts))
+                            if (dc.grant) s = qsTr("%1 : reset prévu ce matin-là, le compteur repart de zéro. Budget de %2").arg(Name).arg(pts(d.budget_pts))
+                            if (dc.moved) s += qsTr(" (%1 prévus ce matin)").arg(pts(dc.planned))
+                            s += qsTr(". À ton rythme habituel tu en dépenserais %1. En suivant le plan, le compteur serait à %2 en fin de journée.")
+                                .arg(pts(d.expected_pts)).arg(Fmt.pct(d.end_pct_budget))
                             return s
                         }
                     }
@@ -247,7 +246,7 @@ Card {
                             height: dayName.implicitHeight
                             Text {
                                 id: dayName
-                                text: dc.today ? "Aujourd'hui" : dc.dd.label
+                                text: dc.today ? qsTr("Aujourd'hui") : dc.dd.label
                                 color: dc.today ? Theme.text : Theme.text2
                                 font.pixelSize: Theme.fsSmall
                                 font.weight: Font.DemiBold
@@ -256,15 +255,15 @@ Card {
                                 anchors.right: parent.right
                                 anchors.baseline: dayName.baseline
                                 visible: (dc.intense || dc.reset) && dayName.implicitWidth + implicitWidth + 6 <= parent.width
-                                text: dc.reset ? "reset" : "à fond"
+                                text: dc.reset ? qsTr("reset") : qsTr("à fond")
                                 color: dc.reset ? Theme.accent : Theme.opportunity
                                 font.pixelSize: Theme.fsMicro
                                 font.weight: Font.DemiBold
                             }
                         }
                         Text {
-                            text: dc.away && !dc.past && !dc.today ? "Absent"
-                                : Fmt.num(dc.today || dc.past ? dc.dd.actual_pts : dc.dd.budget_pts, 1) + " pts"
+                            text: dc.away && !dc.past && !dc.today ? qsTr("Absent")
+                                : qsTr("%1 pts").arg(Fmt.num(dc.today || dc.past ? dc.dd.actual_pts : dc.dd.budget_pts, 1))
                             color: Theme.text
                             font.pixelSize: 20
                             font.weight: Font.DemiBold
@@ -285,9 +284,9 @@ Card {
                             // clearly above the day's plan (the engine's "over"): a quiet amber, not an alarm
                             color: dc.today && dc.dd.status === "over" ? Theme.warn : Theme.text3
                             font.pixelSize: Theme.fsMicro
-                            text: dc.past ? "budget " + Fmt.num(dc.dd.budget_pts, 1)
-                                : dc.today ? "sur " + Fmt.num(dc.planned, 1) + " prévus"
-                                : "soir \u2248 " + Fmt.pct(dc.dd.end_pct_budget)
+                            text: dc.past ? qsTr("budget %1").arg(Fmt.num(dc.dd.budget_pts, 1))
+                                : dc.today ? qsTr("sur %1 prévus").arg(Fmt.num(dc.planned, 1))
+                                : qsTr("soir \u2248 %1").arg(Fmt.pct(dc.dd.end_pct_budget))
                         }
                         Text {
                             width: parent.width
@@ -295,7 +294,7 @@ Card {
                             color: Theme.text3
                             font.pixelSize: Theme.fsMicro
                             visible: dc.today
-                            text: "reste " + Fmt.num(plan.todayLeft, 1) + " pts"
+                            text: qsTr("reste %1 pts").arg(Fmt.num(plan.todayLeft, 1))
                         }
                     }
 
@@ -307,7 +306,7 @@ Card {
                         anchors.margins: 11
                         implicitHeight: 20
                         // A day above its budget is not an alarm: the following days absorb it.
-                        text: dc.dd.status === "over" ? "au-dessus" : (dc.dd.status === "under" ? "en dessous" : "ok")
+                        text: dc.dd.status === "over" ? qsTr("au-dessus") : (dc.dd.status === "under" ? qsTr("en dessous") : qsTr("ok"))
                         tone: dc.dd.status === "over" ? "warn" : (dc.dd.status === "under" ? "opportunity" : "ok")
                     }
                     Row {
@@ -324,8 +323,8 @@ Card {
                             on: dc.intense
                             busy: plan.pendingDate.length > 0
                             tint: Theme.opportunity
-                            tip: dc.intense ? "Jour « à fond ». Cliquer pour revenir à un jour normal."
-                                            : "À fond : tu comptes pousser ce jour-là. Son budget grossit, celui des autres jours baisse."
+                            tip: dc.intense ? qsTr("Jour « à fond ». Cliquer pour revenir à un jour normal.")
+                                            : qsTr("À fond : tu comptes pousser ce jour-là. Son budget grossit, celui des autres jours baisse.")
                             onPicked: plan.setMode(dc.dd, dc.intense ? "normal" : "intense")
                         }
                         ModeSwitch {
@@ -335,8 +334,8 @@ Card {
                             on: dc.away
                             busy: plan.pendingDate.length > 0
                             tint: Theme.text2
-                            tip: dc.away ? "Jour « absent ». Cliquer pour revenir à un jour normal."
-                                         : "Absent : tu ne seras pas là ce jour-là. Son budget va aux autres jours."
+                            tip: dc.away ? qsTr("Jour « absent ». Cliquer pour revenir à un jour normal.")
+                                         : qsTr("Absent : tu ne seras pas là ce jour-là. Son budget va aux autres jours.")
                             onPicked: plan.setMode(dc.dd, dc.away ? "normal" : "away")
                         }
                         ModeSwitch {
@@ -349,16 +348,16 @@ Card {
                             tint: Theme.accent
                             tip: {
                                 if (dc.grant)
-                                    return dc.grant.label + " prévu ce jour-là. " + dc.grant.advice + "\nCliquer pour ne plus le prévoir."
+                                    return qsTr("%1 prévu ce jour-là. %2\nCliquer pour ne plus le prévoir.").arg(dc.grant.label).arg(dc.grant.advice)
                                 const g = plan.grantToPlan
                                 if (!g) return ""
                                 if (g.kind !== "weekly")
-                                    return "Prévoir mon " + g.label.charAt(0).toLowerCase() + g.label.slice(1) + " ce jour-là : Cadence dira ce qu'il rendra."
+                                    return qsTr("Prévoir mon %1 ce jour-là : Cadence dira ce qu'il rendra.").arg(g.label.charAt(0).toLowerCase() + g.label.slice(1))
                                 const gain = dc.dd.reset_gain_pts || 0
-                                return "Prévoir mon reset ce jour-là : "
-                                     + (gain >= 10 ? "jusqu'à +" + Fmt.num(gain, 0) + "\u00a0pts à consommer cette semaine."
-                                                   : "presque sans effet ce jour-là (pas assez à rendre, ou plus assez de temps après).")
-                                     + "\nAvant ce jour tu peux tout dépenser jusqu'à 100\u00a0%, puis le compteur repart de zéro."
+                                return qsTr("Prévoir mon reset ce jour-là : ")
+                                     + (gain >= 10 ? qsTr("jusqu'à +%1\u00a0pts à consommer cette semaine.").arg(Fmt.num(gain, 0))
+                                                   : qsTr("presque sans effet ce jour-là (pas assez à rendre, ou plus assez de temps après)."))
+                                     + "\n" + qsTr("Avant ce jour tu peux tout dépenser jusqu'à 100\u00a0%, puis le compteur repart de zéro.")
                             }
                             onPicked: plan.planReset(dc.dd)
                         }
@@ -374,14 +373,14 @@ Card {
         Layout.fillWidth: true
         spacing: 6
         Icon { name: "bolt"; size: 14; color: Theme.opportunity; Layout.alignment: Qt.AlignTop; Layout.topMargin: 1 }
-        Text { text: "à fond"; color: Theme.text2; font.pixelSize: Theme.fsSmall; font.weight: Font.Medium; Layout.alignment: Qt.AlignTop }
+        Text { text: qsTr("à fond"); color: Theme.text2; font.pixelSize: Theme.fsSmall; font.weight: Font.Medium; Layout.alignment: Qt.AlignTop }
         Icon { name: "moon"; size: 14; color: Theme.text2; Layout.alignment: Qt.AlignTop; Layout.topMargin: 1; Layout.leftMargin: 6 }
-        Text { text: "absent"; color: Theme.text2; font.pixelSize: Theme.fsSmall; font.weight: Font.Medium; Layout.alignment: Qt.AlignTop }
+        Text { text: qsTr("absent"); color: Theme.text2; font.pixelSize: Theme.fsSmall; font.weight: Font.Medium; Layout.alignment: Qt.AlignTop }
         Icon { visible: plan.canPlanReset; name: "refresh"; size: 14; color: Theme.accent; Layout.alignment: Qt.AlignTop; Layout.topMargin: 1; Layout.leftMargin: 6 }
-        Text { visible: plan.canPlanReset; text: "reset"; color: Theme.text2; font.pixelSize: Theme.fsSmall; font.weight: Font.Medium; Layout.alignment: Qt.AlignTop }
+        Text { visible: plan.canPlanReset; text: qsTr("reset"); color: Theme.text2; font.pixelSize: Theme.fsSmall; font.weight: Font.Medium; Layout.alignment: Qt.AlignTop }
         Text {
-            text: plan.canPlanReset ? "Dis quand tu veux pousser, quand tu ne seras pas là, ou quel jour tu comptes utiliser ton reset : le budget des autres jours s'adapte."
-                                    : "Dis quand tu veux pousser ou quand tu ne seras pas là : le budget des autres jours s'adapte."
+            text: plan.canPlanReset ? qsTr("Dis quand tu veux pousser, quand tu ne seras pas là, ou quel jour tu comptes utiliser ton reset : le budget des autres jours s'adapte.")
+                                    : qsTr("Dis quand tu veux pousser ou quand tu ne seras pas là : le budget des autres jours s'adapte.")
             color: Theme.text3
             font.pixelSize: Theme.fsSmall
             wrapMode: Text.WordWrap
@@ -402,7 +401,7 @@ Card {
             spacing: 8
             Icon { name: "refresh"; size: 14; color: Theme.accent; Layout.alignment: Qt.AlignVCenter }
             Text {
-                text: "Claude t'a offert un reset (« Reset for free ») ? Déclare-le : tu pourras le placer sur un jour, et Cadence dira ce qu'il rapporte."
+                text: qsTr("Claude t'a offert un reset (« Reset for free ») ? Déclare-le : tu pourras le placer sur un jour, et Cadence dira ce qu'il rapporte.")
                 color: Theme.text3
                 font.pixelSize: Theme.fsSmall
                 wrapMode: Text.WordWrap
@@ -410,7 +409,7 @@ Card {
             }
             Button {
                 visible: !plan.declaring
-                text: "Déclarer un reset"
+                text: qsTr("Déclarer un reset")
                 icon: "plus"
                 compact: true
                 onClicked: plan.declaring = true
@@ -422,12 +421,12 @@ Card {
             spacing: 10
             Segmented {
                 id: newKind
-                model: [{ value: "weekly", label: "Hebdomadaire" }, { value: "fable", label: "Fable" }]
+                model: [{ value: "weekly", label: qsTr("Hebdomadaire") }, { value: "fable", label: "Fable" }]
                 current: "weekly"
             }
-            Field { id: newExpiry; implicitWidth: 190; placeholderText: "expire le jj/mm/aaaa" }
+            Field { id: newExpiry; implicitWidth: 190; placeholderText: qsTr("expire le jj/mm/aaaa") }
             Button {
-                text: "Ajouter"
+                text: qsTr("Ajouter")
                 icon: "plus"
                 kind: "primary"
                 onClicked: {
@@ -435,7 +434,7 @@ Card {
                     const args = { kind: newKind.current }
                     if (newExpiry.text.trim().length) {
                         const day = Fmt.parseDate(newExpiry.text)
-                        if (!day) { plan.addError = "Date attendue au format jj/mm/aaaa (ou laisse vide si tu ne la connais pas)."; return }
+                        if (!day) { plan.addError = qsTr("Date attendue au format jj/mm/aaaa (ou laisse vide si tu ne la connais pas)."); return }
                         args.expires = String(Math.round(day) + 86399)   // until the end of that day
                     }
                     plan.addError = ""
@@ -443,7 +442,7 @@ Card {
                     newExpiry.text = ""
                 }
             }
-            Button { text: "Annuler"; kind: "ghost"; onClicked: { plan.declaring = false; plan.addError = "" } }
+            Button { text: qsTr("Annuler"); kind: "ghost"; onClicked: { plan.declaring = false; plan.addError = "" } }
         }
         Text {
             visible: plan.addError.length > 0

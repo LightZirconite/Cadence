@@ -17,12 +17,12 @@ T.ApplicationWindow {
     property string page: Backend.initialPage || "overview"
     readonly property string navMode: width >= 900 ? "full" : (width >= 620 ? "icons" : "bottom")
     readonly property var pages: [
-        { id: "overview", label: "Aujourd'hui", short: "Aujourd'hui", icon: "overview" },
-        { id: "week", label: "Semaine", short: "Semaine", icon: "week" },
-        { id: "history", label: "Historique", short: "Historique", icon: "history" },
-        { id: "stats", label: "Statistiques", short: "Stats", icon: "stats" },
-        { id: "plan", label: "Abonnement", short: "Abonnement", icon: "plan" },
-        { id: "settings", label: "Réglages", short: "Réglages", icon: "settings" }
+        { id: "overview", label: qsTr("Aujourd'hui"), short: qsTr("Aujourd'hui"), icon: "overview" },
+        { id: "week", label: qsTr("Semaine"), short: qsTr("Semaine"), icon: "week" },
+        { id: "history", label: qsTr("Historique"), short: qsTr("Historique"), icon: "history" },
+        { id: "stats", label: qsTr("Statistiques"), short: qsTr("Stats"), icon: "stats" },
+        { id: "plan", label: qsTr("Abonnement"), short: qsTr("Abonnement"), icon: "plan" },
+        { id: "settings", label: qsTr("Réglages"), short: qsTr("Réglages"), icon: "settings" }
     ]
     readonly property var d: Backend.dashboard
     readonly property var collector: d.collector || ({})
@@ -82,14 +82,14 @@ T.ApplicationWindow {
                 Banner {
                     visible: Backend.stale
                     tone: "warn"
-                    title: "Le collecteur est arrêté"
+                    title: qsTr("Le collecteur est arrêté")
                     text: {
                         const ts = win.collector.last_quota_ts
-                        return "Dernière mesure " + Fmt.relative(ts, Backend.now)
-                             + (ts ? " (" + Fmt.dateTime(ts) + ")" : "")
-                             + ". Les chiffres ne bougent plus tant qu'il ne tourne pas."
+                        return qsTr("Dernière mesure %1%2. Les chiffres ne bougent plus tant qu'il ne tourne pas.")
+                            .arg(Fmt.relative(ts, Backend.now))
+                            .arg(ts ? " (" + Fmt.dateTime(ts) + ")" : "")
                     }
-                    actionText: win.width < 620 ? "Démarrer" : "Démarrer le collecteur"
+                    actionText: win.width < 620 ? qsTr("Démarrer") : qsTr("Démarrer le collecteur")
                     actionIcon: "play"
                     onAction: Backend.startCollector()
                 }
@@ -98,14 +98,14 @@ T.ApplicationWindow {
                     visible: Backend.hasData && imp.done === false
                     tone: "info"
                     icon: "database"
-                    title: "Import de l'historique en cours · " + Fmt.num(imp.files_done) + " / " + Fmt.num(imp.files_total) + " fichiers"
-                    text: "Cadence lit tes transcriptions une seule fois (souvent moins d'une minute). Les prévisions et les statistiques s'affineront dès la fin de l'import."
+                    title: qsTr("Import de l'historique en cours · %1 / %2 fichiers").arg(Fmt.num(imp.files_done)).arg(Fmt.num(imp.files_total))
+                    text: qsTr("Cadence lit tes transcriptions une seule fois (souvent moins d'une minute). Les prévisions et les statistiques s'affineront dès la fin de l'import.")
                     progress: imp.files_total > 0 ? imp.files_done / imp.files_total : 0
                 }
                 Banner {
                     visible: Backend.lastError.length > 0
                     tone: "danger"
-                    title: "Un problème est survenu"
+                    title: qsTr("Un problème est survenu")
                     text: Backend.lastError
                     closable: true
                     onClosed: Backend.clearError()

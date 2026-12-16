@@ -76,6 +76,14 @@ qt_add_qml_module(cld-help
         icons/cld-help.svg
 )
 
+# French is the source language; the English translation (i18n/cadence_en.ts) is compiled to a .qm
+# and embedded as a resource (:/i18n/cadence_en.qm, loaded in main.cpp).
+find_package(Qt6 6.8 REQUIRED COMPONENTS LinguistTools)
+qt_add_translations(cld-help
+    TS_FILES i18n/cadence_en.ts
+    RESOURCE_PREFIX /i18n
+)
+
 target_include_directories(cld-help PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_definitions(cld-help PRIVATE CLD_HELP_VERSION="${PROJECT_VERSION}")
 target_compile_options(cld-help PRIVATE -Wall -Wextra -Wpedantic)

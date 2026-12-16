@@ -8,7 +8,7 @@ ColumnLayout {
     id: bl
     property var rows: []
     property int max: 8
-    property string emptyText: "Rien à afficher sur cette période."
+    property string emptyText: qsTr("Rien à afficher sur cette période.")
     property color barColor: Theme.accent
     spacing: 10
     Layout.fillWidth: true

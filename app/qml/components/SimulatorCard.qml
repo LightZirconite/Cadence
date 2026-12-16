@@ -72,17 +72,17 @@ Card {
     onRowsChanged: pickDefault()
     Component.onCompleted: pickDefault()
 
-    function join(a) { return a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " et " + a[a.length - 1] }
+    function join(a) { return a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + qsTr(" et ") + a[a.length - 1] }
     function hitText(ts) {
         const t = Math.round(ts / 3600) * 3600
-        const day = Fmt.isoDate(t) === Fmt.isoDate(now) ? "aujourd'hui" : Fmt.dayLong(t).split(" ")[0]
-        return "100 % atteint " + day + " vers " + Fmt.time(t)
+        const day = Fmt.isoDate(t) === Fmt.isoDate(now) ? qsTr("aujourd'hui") : Fmt.dayLong(t).split(" ")[0]
+        return qsTr("100 % atteint %1 vers %2").arg(day).arg(Fmt.time(t))
     }
-    function shortName(m) { return m.key === "weekly_all" ? "Tous modèles" : String(m.label).replace("Hebdo · ", "") }
+    function shortName(m) { return m.key === "weekly_all" ? qsTr("Tous modèles") : String(m.label).replace(/^(Hebdo|Weekly) · /, "") }
 
-    title: "Et si…"
-    subtitle: "Teste un modèle, un effort et un rythme"
-    info: "Simulation rapide : heures par jour × sessions en parallèle × ce que le mode coûte par heure de session (mesuré sur tes semaines), ajouté à tes compteurs actuels pour chaque jour restant. Un jour « absent » compte pour zéro, un jour « à fond » pour le double, aujourd'hui pour ce qu'il en reste. Les heures sont placées à tes heures habituelles, d'où le moment où 100 % serait atteint."
+    title: qsTr("Et si…")
+    subtitle: qsTr("Teste un modèle, un effort et un rythme")
+    info: qsTr("Simulation rapide : heures par jour × sessions en parallèle × ce que le mode coûte par heure de session (mesuré sur tes semaines), ajouté à tes compteurs actuels pour chaque jour restant. Un jour « absent » compte pour zéro, un jour « à fond » pour le double, aujourd'hui pour ce qu'il en reste. Les heures sont placées à tes heures habituelles, d'où le moment où 100 % serait atteint.")
 
     // One choice among a few: pills that wrap on a narrow card, whatever their number.
     component Choice: Flow {
@@ -134,8 +134,8 @@ Card {
     EmptyState {
         visible: sim.rows.length === 0
         icon: "gauge"
-        title: "Pas encore assez d'historique"
-        text: "Le simulateur a besoin du coût mesuré d'au moins un mode."
+        title: qsTr("Pas encore assez d'historique")
+        text: qsTr("Le simulateur a besoin du coût mesuré d'au moins un mode.")
     }
 
     GridLayout {
@@ -156,7 +156,7 @@ Card {
             columnSpacing: 14
             rowSpacing: stacked ? 6 : 12
 
-            Text { text: "Modèle"; color: Theme.text2; font.pixelSize: Theme.fsSmall; Layout.topMargin: form.stacked ? 4 : 0 }
+            Text { text: qsTr("Modèle"); color: Theme.text2; font.pixelSize: Theme.fsSmall; Layout.topMargin: form.stacked ? 4 : 0 }
             Choice {
                 Layout.fillWidth: true
                 model: sim.families.map(f => ({ value: f, label: Fmt.family(f), family: f }))
@@ -164,7 +164,7 @@ Card {
                 onPicked: (v) => sim.pickFamily(v)
             }
 
-            Text { text: "Effort"; color: Theme.text2; font.pixelSize: Theme.fsSmall; Layout.topMargin: form.stacked ? 4 : 0 }
+            Text { text: qsTr("Effort"); color: Theme.text2; font.pixelSize: Theme.fsSmall; Layout.topMargin: form.stacked ? 4 : 0 }
             Choice {
                 Layout.fillWidth: true
                 model: sim.familyRows.map(r => ({ value: r.effort, label: Fmt.effort(r.effort) + (r.estimated ? " ≈" : "") }))
@@ -172,7 +172,7 @@ Card {
                 onPicked: (v) => sim.effort = v
             }
 
-            Text { text: "Heures par jour"; color: Theme.text2; font.pixelSize: Theme.fsSmall; Layout.topMargin: form.stacked ? 4 : 0 }
+            Text { text: qsTr("Heures par jour"); color: Theme.text2; font.pixelSize: Theme.fsSmall; Layout.topMargin: form.stacked ? 4 : 0 }
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 10
@@ -185,7 +185,7 @@ Card {
                     onMoved: (v) => sim.hours = v
                 }
                 Text {
-                    text: Fmt.num(sim.hours, sim.hours % 1 === 0 ? 0 : 1) + " h"
+                    text: qsTr("%1 h").arg(Fmt.num(sim.hours, sim.hours % 1 === 0 ? 0 : 1))
                     color: Theme.text
                     font.pixelSize: Theme.fsBody
                     font.weight: Font.DemiBold
@@ -194,7 +194,7 @@ Card {
                 }
             }
 
-            Text { text: "Sessions en parallèle"; color: Theme.text2; font.pixelSize: Theme.fsSmall; Layout.topMargin: form.stacked ? 4 : 0 }
+            Text { text: qsTr("Sessions en parallèle"); color: Theme.text2; font.pixelSize: Theme.fsSmall; Layout.topMargin: form.stacked ? 4 : 0 }
             Stepper {
                 implicitWidth: 156
                 implicitHeight: 30
@@ -202,7 +202,7 @@ Card {
                 to: 6
                 step: 1
                 value: sim.sessions
-                display: sim.sessions + (sim.sessions > 1 ? " sessions" : " session")
+                display: sim.sessions > 1 ? qsTr("%1 sessions").arg(sim.sessions) : qsTr("%1 session").arg(sim.sessions)
                 onModified: (v) => sim.sessions = v
             }
         }
@@ -233,9 +233,9 @@ Card {
                             Layout.preferredWidth: 88
                         }
                         Text {
-                            text: res.modelData.meter.used_pct_est >= 100 ? "Déjà à 100\u00a0%"
+                            text: res.modelData.meter.used_pct_est >= 100 ? qsTr("Déjà à 100\u00a0%")
                                 : res.modelData.hit !== null ? sim.hitText(res.modelData.hit)
-                                : "Fin de semaine : " + Fmt.pct(res.modelData.end)
+                                : qsTr("Fin de semaine : %1").arg(Fmt.pct(res.modelData.end))
                             color: res.modelData.tone === "ok" ? Theme.text : res.tint
                             font.pixelSize: Theme.fsH2
                             font.weight: Font.DemiBold
@@ -286,8 +286,8 @@ Card {
                 font.pixelSize: Theme.fsSmall
                 text: {
                     if (!sim.row) return ""
-                    let s = "Soit ≈ " + Fmt.hours(sim.sessionHours) + " de session d'ici le reset"
-                    if (sim.row.hours_affordable > 0) s += " ; le budget restant en paie " + Fmt.hours(sim.row.hours_affordable) + " dans ce mode"
+                    let s = qsTr("Soit ≈ %1 de session d'ici le reset").arg(Fmt.hours(sim.sessionHours))
+                    if (sim.row.hours_affordable > 0) s += qsTr(" ; le budget restant en paie %1 dans ce mode").arg(Fmt.hours(sim.row.hours_affordable))
                     return s + "."
                 }
             }
@@ -298,14 +298,14 @@ Card {
                 font.pixelSize: Theme.fsSmall
                 text: {
                     const days = sim.primary ? sim.primary.days || [] : []
-                    const name = d => d.when === "today" ? "aujourd'hui" : String(d.label).split(" ")[0]
+                    const name = d => d.when === "today" ? qsTr("aujourd'hui") : String(d.label).split(" ")[0]
                     const push = days.filter(d => d.when !== "past" && d.mode === "intense").map(name)
                     const off = days.filter(d => d.when !== "past" && d.mode === "away").map(name)
                     const parts = []
-                    if (push.length) parts.push(sim.join(push) + " à fond (heures doublées)")
-                    if (off.length) parts.push(sim.join(off) + (off.length > 1 ? " absents" : " absent") + " (aucune heure)")
-                    return (parts.length ? "Compte " + parts.join(", ") + ". " : "")
-                         + "Ignore ce qui est consommé hors de cette machine."
+                    if (push.length) parts.push(qsTr("%1 à fond (heures doublées)").arg(sim.join(push)))
+                    if (off.length) parts.push(qsTr("%1 (aucune heure)").arg(sim.join(off) + (off.length > 1 ? qsTr(" absents") : qsTr(" absent"))))
+                    return (parts.length ? qsTr("Compte %1. ").arg(parts.join(", ")) : "")
+                         + qsTr("Ignore ce qui est consommé hors de cette machine.")
                 }
             }
         }

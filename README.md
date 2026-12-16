@@ -24,7 +24,7 @@ me in my language.
 - **Everywhere you look**: a native app with a tray icon, `/quota` and a status button inside Claude Code, `cld status` in a terminal.
 - **Always current**: Cadence updates itself from GitHub releases.
 
-The interface is in French. Everything stays on your machine: Cadence never reads your Claude credentials, never calls Anthropic, and only contacts GitHub to check for updates. It is an independent project, not affiliated with Anthropic. AGPL-3.0 license.
+The interface is in English and French: it follows the system language; set `lang = "en"` or `"fr"` in `~/.config/cld-help/config.toml`, or `CADENCE_LANG`, to choose. Everything stays on your machine: Cadence never reads your Claude credentials, never calls Anthropic, and only contacts GitHub to check for updates. It is an independent project, not affiliated with Anthropic. AGPL-3.0 license.
 
 ## Install it yourself
 

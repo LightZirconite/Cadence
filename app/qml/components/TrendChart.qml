@@ -48,7 +48,7 @@ Item {
                 ctx.lineWidth = 1
                 ctx.beginPath(); ctx.moveTo(chart.padL, y); ctx.lineTo(W - chart.padR, y); ctx.stroke()
                 ctx.fillStyle = C.css(Theme.text3)
-                ctx.fillText(v === 100 ? "100 %" : String(v), chart.padL - 8, y + 4)
+                ctx.fillText(v === 100 ? Fmt.pct(100) : String(v), chart.padL - 8, y + 4)
             }
             const n = chart.items.length
             const bw = Math.min(34, chart.slot * 0.62)
@@ -97,7 +97,7 @@ Item {
                 ctx.fillStyle = C.css(chart.selected === idx ? Theme.text : Theme.text3)
                 ctx.textAlign = "center"
                 if (chart.slot > 34 || i % 2 === (n - 1) % 2)
-                    ctx.fillText(Fmt.dayNum(w.start) + "/" + (new Date(w.start * 1000).getMonth() + 1), cx, bot + 18)
+                    ctx.fillText(qsTr("%1/%2").arg(Fmt.dayNum(w.start)).arg(new Date(w.start * 1000).getMonth() + 1), cx, bot + 18)
             }
             ctx.strokeStyle = C.css(Theme.danger, 0.6)
             ctx.lineWidth = 1.2
@@ -138,15 +138,15 @@ Item {
                     const w = parent.parent.w
                     if (!w) return ""
                     const fill = Math.min(w.final_pct, w.fillup_pts || 0)
-                    return (w.complete ? "Demande " : "En cours ") + Fmt.pct(w.final_pct - fill)
-                         + (fill >= 1 ? " + " + Fmt.pct(fill) + " brûlés avant le reset" : "")
-                         + (w.capped ? " · plafonnée" : "")
+                    return (w.complete ? qsTr("Demande %1") : qsTr("En cours %1")).arg(Fmt.pct(w.final_pct - fill))
+                         + (fill >= 1 ? qsTr(" + %1 brûlés avant le reset").arg(Fmt.pct(fill)) : "")
+                         + (w.capped ? qsTr(" · plafonnée") : "")
                 }
                 color: Theme.text2; font.pixelSize: Theme.fsSmall
             }
             Text {
                 visible: !!(parent.parent.w && !parent.parent.w.complete && chart.currentForecast)
-                text: "Prévision " + Fmt.pct(chart.currentForecast)
+                text: qsTr("Prévision %1").arg(Fmt.pct(chart.currentForecast))
                 color: Theme.text2; font.pixelSize: Theme.fsSmall
             }
         }

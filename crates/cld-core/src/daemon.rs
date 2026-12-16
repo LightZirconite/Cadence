@@ -223,7 +223,7 @@ pub fn run(paths: &Paths, opts: DaemonOpts) -> Result<()> {
     std::fs::create_dir_all(&paths.state_dir)?;
     if let Some(pid) = pipeline::daemon_pid(paths) {
         if pid as u32 != std::process::id() {
-            bail!("un collecteur tourne déjà (pid {pid})");
+            bail!(cld_engine::tr!("un collecteur tourne déjà (pid {pid})", "a collector is already running (pid {pid})"));
         }
     }
     util::write_atomic(&paths.pid(), std::process::id().to_string().as_bytes())?;

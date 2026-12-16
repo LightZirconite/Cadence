@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use anyhow::Result;
-use cld_engine::{CalendarSpan, EngineConfig, EngineInput, EngineOutput, Hyper, MeterInput, MeterSample, PlanSpec, ResetGrant};
+use cld_engine::{tr, trs, CalendarSpan, EngineConfig, EngineInput, EngineOutput, Hyper, MeterInput, MeterSample, PlanSpec, ResetGrant};
 use jiff::tz::TimeZone;
 use rusqlite::{params, Connection};
 
@@ -38,6 +38,7 @@ impl Core {
 
     pub fn reload_config(&mut self) {
         self.cfg = Config::load_or_default(&self.paths);
+        crate::config::init_lang(&self.paths);
         self.tz = util::tz_of(&self.cfg.tz_name());
     }
 
@@ -291,7 +292,7 @@ pub fn grant_kind(raw: &str) -> Option<String> {
 pub fn grant_label(kind: &str) -> String {
     match kind.strip_prefix("scoped:") {
         Some(f) => format!("Reset {}", util::capitalize(f)),
-        None => "Reset hebdomadaire".into(),
+        None => trs!("Reset hebdomadaire", "Weekly reset").into(),
     }
 }
 
@@ -574,7 +575,7 @@ pub fn today(core: &Core, now: i64, rates: &Rates) -> Result<Today> {
         t.output_tokens += e.output;
         minutes.insert((e.session, e.ts.div_euclid(60)));
         let s = &ev.sessions[e.session];
-        let label = if s.project_label.is_empty() { "(inconnu)".to_string() } else { s.project_label.clone() };
+        let label = if s.project_label.is_empty() { trs!("(inconnu)", "(unknown)").to_string() } else { s.project_label.clone() };
         let p = proj.entry(label).or_default();
         p.0 += pts;
         p.1 += e.cost;
@@ -745,18 +746,24 @@ pub fn collector(core: &Core, now: i64, daemon_running: bool, engine_err: Option
     if !c.initial_import.done {
         c.problems.push(p(
             "initial_import",
-            "Import initial en cours",
-            format!(
+            trs!("Import initial en cours", "Initial import in progress"),
+            tr!(
                 "Lecture de l'historique local de Claude : {} / {} fichiers. Les prévisions s'affineront à la fin.",
-                c.initial_import.files_done, c.initial_import.files_total
+                "Reading Claude's local history: {} / {} files. Forecasts will sharpen when it is done.",
+                c.initial_import.files_done,
+                c.initial_import.files_total
             ),
         ));
     }
     if !daemon_running {
         c.problems.push(p(
             "daemon_stopped",
-            "Collecteur arrêté",
-            format!("Le service cld-help ne tourne pas : rien n'est mis à jour en arrière-plan. Lance « {} ».", crate::platform::service_start_hint()),
+            trs!("Collecteur arrêté", "Collector stopped"),
+            tr!(
+                "Le service cld-help ne tourne pas : rien n'est mis à jour en arrière-plan. Lance « {} ».",
+                "The cld-help service is not running: nothing is updated in the background. Run \"{}\".",
+                crate::platform::service_start_hint()
+            ),
         ));
     }
     let live_last = c
@@ -768,30 +775,35 @@ pub fn collector(core: &Core, now: i64, daemon_running: bool, engine_err: Option
         .max()
         .unwrap_or(0);
     if now - live_last > 6 * 3600 {
-        let since = if live_last == 0 { "jamais".to_string() } else { format!("depuis {}", util::fmt_duration_fr(now - live_last)) };
+        let since = if live_last == 0 { trs!("jamais", "never").to_string() } else { tr!("depuis {}", "for {}", util::fmt_duration_fr(now - live_last)) };
         c.problems.push(p(
             "no_live_source",
-            "Aucune source en direct",
-            format!(
-                "Aucune mesure en direct ({since}) : le module Claude « cld-help » n'envoie rien. Les relevés viennent de l'historique de Claude Desktop (entiers, toutes les 15 min) et le compteur Fable n'est pas suivi."
+            trs!("Aucune source en direct", "No live source"),
+            tr!(
+                "Aucune mesure en direct ({since}) : le module Claude « cld-help » n'envoie rien. Les relevés viennent de l'historique de Claude Desktop (entiers, toutes les 15 min) et le compteur Fable n'est pas suivi.",
+                "No live measurement ({since}): the Claude plugin \"cld-help\" sends nothing. Readings come from Claude Desktop's history (whole numbers, every 15 min) and the Fable meter is not tracked."
             ),
         ));
     }
     if c.last_quota_ts > 0 && now - c.last_quota_ts > 3 * 3600 && now - c.last_event_ts < 3600 {
         c.problems.push(p(
             "quota_stale",
-            "Relevés de quota anciens",
-            format!("Dernier relevé il y a {} alors que Claude est utilisé : la prévision s'appuie sur l'usage local.", util::fmt_duration_fr(now - c.last_quota_ts)),
+            trs!("Relevés de quota anciens", "Quota readings are old"),
+            tr!(
+                "Dernier relevé il y a {} alors que Claude est utilisé : la prévision s'appuie sur l'usage local.",
+                "Last reading {} ago while Claude is in use: the forecast relies on local usage.",
+                util::fmt_duration_fr(now - c.last_quota_ts)
+            ),
         ));
     }
     if org.is_none() {
-        c.problems.push(p("no_account", "Compte inconnu", "~/.claude.json ne donne pas l'organisation : toutes les mesures sont utilisées.".into()));
+        c.problems.push(p("no_account", trs!("Compte inconnu", "Unknown account"), trs!("~/.claude.json ne donne pas l'organisation : toutes les mesures sont utilisées.", "~/.claude.json does not give the organization: all measurements are used.").into()));
     }
     if !core.cfg.projects_dir().is_dir() {
-        c.problems.push(p("no_transcripts", "Pas de transcriptions", format!("{} est introuvable.", core.cfg.projects_dir().display())));
+        c.problems.push(p("no_transcripts", trs!("Pas de transcriptions", "No transcripts"), tr!("{} est introuvable.", "{} not found.", core.cfg.projects_dir().display())));
     }
     if let Some(e) = engine_err {
-        c.problems.push(p("engine_error", "Erreur du moteur de prévision", format!("Le calcul a échoué ({e}) ; les données brutes restent affichées.")));
+        c.problems.push(p("engine_error", trs!("Erreur du moteur de prévision", "Forecast engine error"), tr!("Le calcul a échoué ({e}) ; les données brutes restent affichées.", "The computation failed ({e}); the raw data is still shown.")));
     }
     Ok(c)
 }
@@ -832,6 +844,7 @@ pub fn compute(core: &Core, now: i64, agg: &AggCache, daemon_running: bool) -> R
         schema: SCHEMA,
         generated_at: now,
         app_version: env!("CARGO_PKG_VERSION").to_string(),
+        lang: cld_engine::lang::get().code().to_string(),
         tz: core.cfg.tz_name(),
         account,
         collector: collector(core, now, daemon_running, engine_err.as_deref())?,
@@ -855,6 +868,7 @@ pub fn progress_dashboard(core: &Core, now: i64, daemon_running: bool) -> Result
         schema: SCHEMA,
         generated_at: now,
         app_version: env!("CARGO_PKG_VERSION").to_string(),
+        lang: cld_engine::lang::get().code().to_string(),
         tz: core.cfg.tz_name(),
         collector: collector(core, now, daemon_running, None)?,
         ..Default::default()

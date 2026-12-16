@@ -60,30 +60,30 @@ Page {
     }
     // Projected demand >= 100: lead with the moment the limit is reached, then the demand itself.
     function overshoot(m) { return hasForecast(m) && m.forecast.p50 >= 100 }
-    function demandText(v) { return v > 200 ? "plus de 200\u202f%" : "\u2248\u00a0" + Fmt.pct(v) }
+    function demandText(v) { return v > 200 ? qsTr("plus de 200\u202f%") : "\u2248\u00a0" + Fmt.pct(v) }
     // The meter stops at 100: a range past it reads "plus de 100 %", never "48–1 905".
     function rangeText(f) {
         if (!f) return ""
-        if (f.p10 >= 100) return "bloqué dans presque tous les cas"
-        if (f.p90 > 100) return "de " + Fmt.pct(f.p10) + " à plus de 100\u202f%"
-        return "de " + Fmt.pct(f.p10) + " à " + Fmt.pct(f.p90)
+        if (f.p10 >= 100) return qsTr("bloqué dans presque tous les cas")
+        if (f.p90 > 100) return qsTr("de %1 à plus de 100\u202f%").arg(Fmt.pct(f.p10))
+        return qsTr("de %1 à %2").arg(Fmt.pct(f.p10)).arg(Fmt.pct(f.p90))
     }
     function forecastLine(m) {
-        if (!hasForecast(m)) return importing ? "prévision après l'import" : "pas encore de prévision"
+        if (!hasForecast(m)) return importing ? qsTr("prévision après l'import") : qsTr("pas encore de prévision")
         const f = m.forecast
         if (overshoot(m)) {
-            return f.hit_ts_p50 ? "100\u00a0% atteint " + Fmt.day(f.hit_ts_p50) + " vers " + Fmt.time(f.hit_ts_p50)
-                                : "100\u00a0% atteint avant le reset"
+            return f.hit_ts_p50 ? qsTr("100\u00a0% atteint %1 vers %2").arg(Fmt.day(f.hit_ts_p50)).arg(Fmt.time(f.hit_ts_p50))
+                                : qsTr("100\u00a0% atteint avant le reset")
         }
-        return "prévision " + Fmt.pct(f.p50) + " (" + Fmt.num(f.p10) + "–" + Fmt.num(f.p90) + ")"
+        return qsTr("prévision %1 (%2–%3)").arg(Fmt.pct(f.p50)).arg(Fmt.num(f.p10)).arg(Fmt.num(f.p90))
     }
     function forecastNote(m) {
-        return overshoot(m) ? "demande projetée " + demandText(m.forecast.p50) : ""
+        return overshoot(m) ? qsTr("demande projetée %1").arg(demandText(m.forecast.p50)) : ""
     }
-    function shortName(m) { return m.key === "weekly_all" ? "Tous modèles" : m.label.replace("Hebdo · ", "") }
+    function shortName(m) { return m.key === "weekly_all" ? qsTr("Tous modèles") : m.label.replace(/^(Hebdo|Weekly) · /, "") }
 
-    title: "Aujourd'hui"
-    subtitle: primary ? "Semaine du " + Fmt.range(primary.window_start, primary.window_end).replace("\u2009–\u2009", " au ") + ", reset " + Fmt.dateTime(primary.window_end) : ""
+    title: qsTr("Aujourd'hui")
+    subtitle: primary ? qsTr("Semaine du %1, reset %2").arg(Fmt.range(primary.window_start, primary.window_end).replace(/\s*–\s*/, qsTr(" au "))).arg(Fmt.dateTime(primary.window_end)) : ""
     headerRight: [
         Chip {
             visible: Backend.hasData
@@ -94,8 +94,8 @@ Page {
         Chip {
             visible: !!pg.primary
             icon: "clock"
-            text: pg.primary ? "Reset " + Fmt.relative(pg.primary.window_end, Backend.now) : ""
-            tip: pg.primary ? "Le compteur repart de zéro " + Fmt.dateTime(pg.primary.window_end) + "." : ""
+            text: pg.primary ? qsTr("Reset %1").arg(Fmt.relative(pg.primary.window_end, Backend.now)) : ""
+            tip: pg.primary ? qsTr("Le compteur repart de zéro %1.").arg(Fmt.dateTime(pg.primary.window_end)) : ""
         },
         Chip {
             visible: pg.held.length > 0
@@ -103,10 +103,10 @@ Page {
             // the count only: what to do with them is in the advice (when one is pressing) and
             // under the gauge (when there is nothing to do yet)
             readonly property bool urgent: pg.held.some(g => g.action === "now" || g.action === "soon")
-            text: pg.held.length + (pg.held.length > 1 ? " resets en réserve" : " reset en réserve")
+            text: pg.held.length > 1 ? qsTr("%1 resets en réserve").arg(pg.held.length) : qsTr("%1 reset en réserve").arg(pg.held.length)
             tone: urgent ? "opportunity" : ""
-            tip: pg.heldGroups.map(g => g.label + (g.count > 1 ? " ×" + g.count : "") + " : " + g.advice).join("\n\n")
-                 + "\n\nÀ déclencher dans Claude : Réglages > Utilisation."
+            tip: pg.heldGroups.map(g => qsTr("%1 : %2").arg(g.label + (g.count > 1 ? " ×" + g.count : "")).arg(g.advice)).join("\n\n")
+                 + "\n\n" + qsTr("À déclencher dans Claude : Réglages > Utilisation.")
         },
         Chip {
             visible: !!(pg.eng.regime && pg.eng.regime.label)
@@ -114,9 +114,9 @@ Page {
             tone: pg.eng.regime && pg.eng.regime.current === "free" ? "opportunity" : ""
             tip: {
                 const r = pg.eng.regime || {}
-                const basis = { calendar: "d'après ton calendrier", detected: "détecté d'après ton rythme",
-                                prior: "par défaut, en attendant des données", single: "un seul régime connu" }[r.basis] || ""
-                return "Type de semaine " + basis + ". Les prévisions comparent cette semaine aux semaines du même type."
+                const basis = { calendar: qsTr("d'après ton calendrier"), detected: qsTr("détecté d'après ton rythme"),
+                                prior: qsTr("par défaut, en attendant des données"), single: qsTr("un seul régime connu") }[r.basis] || ""
+                return qsTr("Type de semaine %1. Les prévisions comparent cette semaine aux semaines du même type.").arg(basis)
             }
         }
     ]
@@ -144,14 +144,14 @@ Page {
         visible: !Backend.hasData && !Backend.loading
         Layout.topMargin: 56
         icon: "database"
-        title: "Pas encore de données"
-        text: Backend.cldAvailable ? "Le collecteur n'a encore rien écrit. Lance « cld daemon » ou attends le premier cycle."
-                                   : "Installe Cadence (programme « cld ») pour commencer le suivi."
+        title: qsTr("Pas encore de données")
+        text: Backend.cldAvailable ? qsTr("Le collecteur n'a encore rien écrit. Lance « cld daemon » ou attends le premier cycle.")
+                                   : qsTr("Installe Cadence (programme « cld ») pour commencer le suivi.")
     }
 
     Segmented {
         visible: Backend.hasData
-        model: [{ value: "today", label: "Vue d'ensemble" }, { value: "plan", label: "Planifier" }]
+        model: [{ value: "today", label: qsTr("Vue d'ensemble") }, { value: "plan", label: qsTr("Planifier") }]
         current: pg.tab
         onPicked: (v) => pg.tab = v
     }
@@ -200,28 +200,28 @@ Page {
                         ideal: hero.pace.ideal_now_pct !== undefined ? hero.pace.ideal_now_pct : null
                         toneColor: Theme.tone(pg.meterTone(hero.m))
                         thickness: hero.gaugeSize * 0.075
-                        subText: "utilisés cette semaine"
+                        subText: qsTr("utilisés cette semaine")
                         centerSize: hero.gaugeSize * 0.21
                         muted: !!(hero.m && hero.m.stale)
                         HoverHandler { id: gh }
                         Tip {
                             visible: gh.hovered
-                            text: "Ton compteur hebdo (tous modèles), tel que Claude l'affiche : 100 % = bloqué jusqu'au reset.\nLe petit trait marque où tu devrais être maintenant pour finir la semaine à "
-                                  + Fmt.pct(hero.pace.target_pct || 97) + " en suivant tes heures habituelles."
+                            text: qsTr("Ton compteur hebdo (tous modèles), tel que Claude l'affiche : 100 % = bloqué jusqu'au reset.\nLe petit trait marque où tu devrais être maintenant pour finir la semaine à %1 en suivant tes heures habituelles.")
+                                  .arg(Fmt.pct(hero.pace.target_pct || 97))
                         }
                     }
                     Text {
                         Layout.alignment: Qt.AlignHCenter
-                        text: hero.m ? "Reset " + Fmt.dateTime(hero.m.window_end) : ""
+                        text: hero.m ? qsTr("Reset %1").arg(Fmt.dateTime(hero.m.window_end)) : ""
                         color: Theme.text3
                         font.pixelSize: Theme.fsSmall
                     }
                     Chip {
                         Layout.alignment: Qt.AlignHCenter
                         visible: !!(hero.m && hero.m.stale)
-                        text: "mesure ancienne"
+                        text: qsTr("mesure ancienne")
                         tone: "warn"
-                        tip: "La dernière mesure date de " + (hero.m ? Fmt.dateTime(hero.m.last_sample_ts) : "") + "."
+                        tip: qsTr("La dernière mesure date de %1.").arg(hero.m ? Fmt.dateTime(hero.m.last_sample_ts) : "")
                     }
                 }
 
@@ -232,37 +232,37 @@ Page {
 
                     // 1. where the week lands
                     Answer {
-                        label: "Fin de semaine prévue"
+                        label: qsTr("Fin de semaine prévue")
                         value: !hero.fc ? "—"
-                             : hero.f.p50 >= 100 ? "bloqué" : "≈ " + Fmt.pct(hero.f.p50)
+                             : hero.f.p50 >= 100 ? qsTr("bloqué") : "≈ " + Fmt.pct(hero.f.p50)
                         valueColor: !hero.fc ? Theme.text : (hero.f.p50 >= 100 ? Theme.danger : (hero.f.p50 >= 90 ? Theme.warn : Theme.text))
-                        detail: !hero.fc ? (pg.importing ? "Prévision après l'import de l'historique" : "Pas encore assez de mesures")
+                        detail: !hero.fc ? (pg.importing ? qsTr("Prévision après l'import de l'historique") : qsTr("Pas encore assez de mesures"))
                               : hero.f.p50 >= 100
-                                ? (hero.f.hit_ts_p50 ? "Limite probablement atteinte " + Fmt.dateTime(hero.f.hit_ts_p50) : "Limite probablement atteinte avant le reset")
-                                  + " · à ton rythme il faudrait " + pg.demandText(hero.f.p50)
-                              : "Fourchette probable : " + pg.rangeText(hero.f)
-                        help: "Où ton compteur devrait être au reset si tu gardes ton rythme habituel. Cadence compare cette semaine à tes semaines passées, et tient compte du fait que tu ralentis quand le compteur est haut. La fourchette couvre 8 chances sur 10."
+                                ? (hero.f.hit_ts_p50 ? qsTr("Limite probablement atteinte %1").arg(Fmt.dateTime(hero.f.hit_ts_p50)) : qsTr("Limite probablement atteinte avant le reset"))
+                                  + qsTr(" · à ton rythme il faudrait %1").arg(pg.demandText(hero.f.p50))
+                              : qsTr("Fourchette probable : %1").arg(pg.rangeText(hero.f))
+                        help: qsTr("Où ton compteur devrait être au reset si tu gardes ton rythme habituel. Cadence compare cette semaine à tes semaines passées, et tient compte du fait que tu ralentis quand le compteur est haut. La fourchette couvre 8 chances sur 10.")
                     }
                     // 2. risk of being blocked
                     Answer {
                         visible: hero.fc
-                        label: "Risque d'être bloqué avant le reset"
+                        label: qsTr("Risque d'être bloqué avant le reset")
                         value: Fmt.pct(Math.round((hero.f.p_hit || 0) * 100))
                         valueColor: (hero.f.p_hit || 0) >= 0.5 ? Theme.danger : ((hero.f.p_hit || 0) >= 0.2 ? Theme.warn : Theme.ok)
-                        detail: (hero.f.p_hit || 0) >= 0.5 && hero.f.hit_ts_p50 ? "Au rythme habituel, 100 % " + Fmt.dateTime(hero.f.hit_ts_p50)
-                              : (hero.f.p_hit || 0) >= 0.2 ? "Possible si la semaine ressemble à tes semaines chargées"
-                              : "Peu probable à ton rythme habituel"
-                        help: "Part des scénarios simulés (tirés de tes semaines passées) où le compteur touche 100 % avant le reset."
+                        detail: (hero.f.p_hit || 0) >= 0.5 && hero.f.hit_ts_p50 ? qsTr("Au rythme habituel, 100 % %1").arg(Fmt.dateTime(hero.f.hit_ts_p50))
+                              : (hero.f.p_hit || 0) >= 0.2 ? qsTr("Possible si la semaine ressemble à tes semaines chargées")
+                              : qsTr("Peu probable à ton rythme habituel")
+                        help: qsTr("Part des scénarios simulés (tirés de tes semaines passées) où le compteur touche 100 % avant le reset.")
                     }
                     // 3. today's budget
                     Answer {
-                        label: "À dépenser encore aujourd'hui"
-                        value: Fmt.num(hero.todayLeft, hero.todayLeft < 10 ? 1 : 0) + " pt" + (hero.todayLeft >= 2 ? "s" : "")
+                        label: qsTr("À dépenser encore aujourd'hui")
+                        value: (hero.todayLeft >= 2 ? qsTr("%1 pts") : qsTr("%1 pt")).arg(Fmt.num(hero.todayLeft, hero.todayLeft < 10 ? 1 : 0))
                         valueColor: hero.spent > hero.planned + 0.05 ? Theme.warn : Theme.text
-                        detail: Fmt.num(hero.spent, 1) + " dépensé" + (hero.spent >= 2 ? "s" : "") + " sur " + Fmt.num(hero.planned, 1) + " prévus aujourd'hui"
-                                + (hero.pace.max_pts_per_day > 0 ? " · au plus " + Fmt.num(hero.pace.max_pts_per_day, 0) + " pts par jour jusqu'au reset" : "")
-                        help: "1 point = 1 % de ton quota de la semaine. Le budget du jour répartit ce qui reste jusqu'à la cible ("
-                              + Fmt.pct(hero.pace.target_pct || 97) + ") selon tes heures habituelles. Ce n'est pas un mur : dépasser aujourd'hui baisse les jours suivants, rester en dessous les monte."
+                        detail: (hero.spent >= 2 ? qsTr("%1 dépensés sur %2 prévus aujourd'hui") : qsTr("%1 dépensé sur %2 prévus aujourd'hui")).arg(Fmt.num(hero.spent, 1)).arg(Fmt.num(hero.planned, 1))
+                                + (hero.pace.max_pts_per_day > 0 ? qsTr(" · au plus %1 pts par jour jusqu'au reset").arg(Fmt.num(hero.pace.max_pts_per_day, 0)) : "")
+                        help: qsTr("1 point = 1 % de ton quota de la semaine. Le budget du jour répartit ce qui reste jusqu'à la cible (%1) selon tes heures habituelles. Ce n'est pas un mur : dépasser aujourd'hui baisse les jours suivants, rester en dessous les monte.")
+                              .arg(Fmt.pct(hero.pace.target_pct || 97))
                     }
                     // secondary meters (Fable): one quiet line each
                     Repeater {
@@ -282,18 +282,18 @@ Page {
                                     const m = om.modelData
                                     const name = pg.shortName(m)
                                     if (m.estimated)
-                                        return name + " : compteur non mesuré par Cadence"
-                                               + (pg.hasForecast(m) ? " (estimation ≈ " + (m.forecast.p50 > 150 ? "plus de 150 %" : Fmt.pct(m.forecast.p50)) + " en fin de semaine, peu fiable)" : "")
-                                    return name + " : " + Fmt.pct(m.used_pct_est) + " utilisés"
-                                           + (pg.hasForecast(m) ? ", fin prévue ≈ " + (m.forecast.p50 >= 100 ? "100 % (bloqué)" : Fmt.pct(m.forecast.p50)) + ", risque " + Fmt.pct(Math.round(m.forecast.p_hit * 100)) : "")
+                                        return qsTr("%1 : compteur non mesuré par Cadence").arg(name)
+                                               + (pg.hasForecast(m) ? qsTr(" (estimation ≈ %1 en fin de semaine, peu fiable)").arg(m.forecast.p50 > 150 ? qsTr("plus de 150 %") : Fmt.pct(m.forecast.p50)) : "")
+                                    return qsTr("%1 : %2 utilisés").arg(name).arg(Fmt.pct(m.used_pct_est))
+                                           + (pg.hasForecast(m) ? qsTr(", fin prévue ≈ %1, risque %2").arg(m.forecast.p50 >= 100 ? qsTr("%1 (bloqué)").arg(Fmt.pct(100)) : Fmt.pct(m.forecast.p50)).arg(Fmt.pct(Math.round(m.forecast.p_hit * 100))) : "")
                                 }
                             }
                             HoverHandler { id: omh }
                             Tip {
                                 visible: omh.hovered
                                 text: om.modelData.estimated
-                                      ? "Claude a un compteur séparé pour Fable, mais Cadence ne le reçoit pas en ce moment. Le chiffre ne compte que l'usage vu sur cette machine : c'est un minimum, pas une mesure. La vraie valeur est dans Claude (Réglages > Utilisation) ; la page Réglages de Cadence dit pourquoi le compteur manque."
-                                      : "Compteur séparé pour Fable : Fable compte deux fois plus vite sur ce compteur que sur le compteur tous modèles."
+                                      ? qsTr("Claude a un compteur séparé pour Fable, mais Cadence ne le reçoit pas en ce moment. Le chiffre ne compte que l'usage vu sur cette machine : c'est un minimum, pas une mesure. La vraie valeur est dans Claude (Réglages > Utilisation) ; la page Réglages de Cadence dit pourquoi le compteur manque.")
+                                      : qsTr("Compteur séparé pour Fable : Fable compte deux fois plus vite sur ce compteur que sur le compteur tous modèles.")
                             }
                         }
                     }
@@ -311,16 +311,16 @@ Page {
                                 wrapMode: Text.WordWrap
                                 color: Theme.text2
                                 font.pixelSize: Theme.fsSmall
-                                text: "Reset utilisé " + Fmt.dateTime(ur.modelData.ts) + " · " + ur.modelData.meter + " : "
-                                      + Fmt.pct(ur.modelData.from) + " → " + Fmt.pct(ur.modelData.to)
+                                text: qsTr("Reset utilisé %1 · %2 : %3 → %4").arg(Fmt.dateTime(ur.modelData.ts)).arg(ur.modelData.meter)
+                                      .arg(Fmt.pct(ur.modelData.from)).arg(Fmt.pct(ur.modelData.to))
                             }
                             HoverHandler { id: urh }
                             Tip {
                                 visible: urh.hovered
                                 text: (ur.modelData.scoped
-                                       ? "Un reset de modèle ne rend que la part dépensée sur ce modèle : " + Fmt.pts(ur.modelData.back) + " rendus, le reste était déjà consommé."
-                                       : "Le compteur est reparti de zéro : " + Fmt.pts(ur.modelData.back) + " rendus.")
-                                      + "\nLe reset de la semaine ne bouge pas, et le budget des jours restants repart de la nouvelle valeur."
+                                       ? qsTr("Un reset de modèle ne rend que la part dépensée sur ce modèle : %1 rendus, le reste était déjà consommé.").arg(Fmt.pts(ur.modelData.back))
+                                       : qsTr("Le compteur est reparti de zéro : %1 rendus.").arg(Fmt.pts(ur.modelData.back)))
+                                      + "\n" + qsTr("Le reset de la semaine ne bouge pas, et le budget des jours restants repart de la nouvelle valeur.")
                             }
                         }
                     }
@@ -338,10 +338,10 @@ Page {
                                 wrapMode: Text.WordWrap
                                 color: Theme.text2
                                 font.pixelSize: Theme.fsSmall
-                                text: hg.modelData.label + (hg.modelData.count > 1 ? " ×" + hg.modelData.count : "") + " en réserve : " + hg.modelData.summary
+                                text: qsTr("%1 en réserve : %2").arg(hg.modelData.label + (hg.modelData.count > 1 ? " ×" + hg.modelData.count : "")).arg(hg.modelData.summary)
                             }
                             HoverHandler { id: hgh }
-                            Tip { visible: hgh.hovered; text: hg.modelData.advice + "\n\nÀ déclencher dans Claude : Réglages > Utilisation." }
+                            Tip { visible: hgh.hovered; text: hg.modelData.advice + "\n\n" + qsTr("À déclencher dans Claude : Réglages > Utilisation.") }
                         }
                     }
                 }
@@ -373,7 +373,7 @@ Page {
                     }
                 }
                 Text {
-                    text: (({ ok: "Tout va bien", warn: "À surveiller", danger: "Ralentis", opportunity: "Tu as de la marge", info: "Information" })[pg.advice.tone] || "Conseil")
+                    text: (({ ok: qsTr("Tout va bien"), warn: qsTr("À surveiller"), danger: qsTr("Ralentis"), opportunity: qsTr("Tu as de la marge"), info: qsTr("Information") })[pg.advice.tone] || qsTr("Conseil"))
                           + (pg.adviceOther ? " · " + pg.shortName(pg.adviceOther) : "")
                     color: Theme.tone(pg.advice.tone || "info")
                     font.pixelSize: Theme.fsSmall
@@ -419,8 +419,8 @@ Page {
                     }
                 }
                 Text {
-                    text: Fmt.num(parent.imp.files_done) + " fichiers lus sur " + Fmt.num(parent.imp.files_total)
-                          + " · " + Fmt.num(pg.collector.events_total) + " requêtes déjà comptées"
+                    text: qsTr("%1 fichiers lus sur %2 · %3 requêtes déjà comptées").arg(Fmt.num(parent.imp.files_done))
+                          .arg(Fmt.num(parent.imp.files_total)).arg(Fmt.num(pg.collector.events_total))
                     color: Theme.text3
                     font.pixelSize: Theme.fsSmall
                     Layout.fillWidth: true
@@ -468,9 +468,9 @@ Page {
     // ---------------------------------------------------------------- week chart
     Card {
         visible: Backend.hasData && pg.tab === "today" && !!pg.chartM
-        title: "Ta semaine"
+        title: qsTr("Ta semaine")
         subtitle: pg.chartM ? pg.chartM.label + " · " + Fmt.range(pg.chartM.window_start, pg.chartM.window_end) : ""
-        info: "Ligne pleine : ton compteur, mesuré par Claude (sessions dans le cloud comprises). Ligne pointillée : où il devrait aller si tu gardes ton rythme habituel. Bande claire : là où la semaine finira 8 fois sur 10. Le compteur s'arrête à 100 % : au-delà, Claude refuse les requêtes jusqu'au reset."
+        info: qsTr("Ligne pleine : ton compteur, mesuré par Claude (sessions dans le cloud comprises). Ligne pointillée : où il devrait aller si tu gardes ton rythme habituel. Bande claire : là où la semaine finira 8 fois sur 10. Le compteur s'arrête à 100 % : au-delà, Claude refuse les requêtes jusqu'au reset.")
         header: [
             Segmented {
                 visible: pg.meters.filter(m => !m.estimated).length > 1
@@ -487,12 +487,12 @@ Page {
         }
         Legend {
             items: {
-                const l = [{ label: "Mesuré", color: Theme.accent, line: true }]
+                const l = [{ label: qsTr("Mesuré"), color: Theme.accent, line: true }]
                 if (pg.hasForecast(pg.chartM)) {
-                    l.push({ label: "Prévision", color: Theme.opportunity, line: true, dashed: true })
-                    l.push({ label: "Fin probable (8 chances sur 10)", color: Theme.alpha(Theme.opportunity, 0.35) })
+                    l.push({ label: qsTr("Prévision"), color: Theme.opportunity, line: true, dashed: true })
+                    l.push({ label: qsTr("Fin probable (8 chances sur 10)"), color: Theme.alpha(Theme.opportunity, 0.35) })
                 }
-                l.push({ label: "Limite 100 %", color: Theme.alpha(Theme.danger, 0.7), line: true })
+                l.push({ label: qsTr("Limite 100 %"), color: Theme.alpha(Theme.danger, 0.7), line: true })
                 return l
             }
         }
@@ -501,23 +501,23 @@ Page {
     // ---------------------------------------------------------------- live
     Card {
         visible: Backend.hasData && pg.tab === "today"
-        title: "En ce moment"
-        subtitle: "Sessions actives ces " + (pg.live.window_minutes || 10) + " dernières minutes"
-        info: "Qui consomme ton quota en ce moment, en points par heure du compteur hebdo. « Hors de cette machine » : usage vu par le compteur mais sans transcription ici (web, mobile, cloud, autre ordinateur)."
+        title: qsTr("En ce moment")
+        subtitle: qsTr("Sessions actives ces %1 dernières minutes").arg(pg.live.window_minutes || 10)
+        info: qsTr("Qui consomme ton quota en ce moment, en points par heure du compteur hebdo. « Hors de cette machine » : usage vu par le compteur mais sans transcription ici (web, mobile, cloud, autre ordinateur).")
         header: [
             Chip {
                 visible: (pg.live.meter_pts_per_h || 0) > 0
                 text: Fmt.rate(pg.live.meter_pts_per_h)
                 tone: (pg.live.meter_pts_per_h || 0) >= 6 ? "danger" : ((pg.live.meter_pts_per_h || 0) >= 3 ? "warn" : "")
                 strong: true
-                tip: "Total vu par le compteur, toutes sources."
+                tip: qsTr("Total vu par le compteur, toutes sources.")
             }
         ]
         EmptyState {
             visible: (pg.live.sessions || []).length === 0
             icon: "agents"
-            title: "Aucune session active"
-            text: Backend.stale ? "Le collecteur est arrêté : rien n'est suivi en direct." : "Rien n'a consommé de quota ces dernières minutes."
+            title: qsTr("Aucune session active")
+            text: Backend.stale ? qsTr("Le collecteur est arrêté : rien n'est suivi en direct.") : qsTr("Rien n'a consommé de quota ces dernières minutes.")
         }
         Repeater {
             model: pg.live.sessions || []
@@ -536,7 +536,7 @@ Page {
                         spacing: 3
                         Layout.fillWidth: true
                         Text {
-                            text: srow.modelData.title || "Session sans titre"
+                            text: srow.modelData.title || qsTr("Session sans titre")
                             color: Theme.text
                             font.pixelSize: Theme.fsBody
                             font.weight: Font.Medium
@@ -545,7 +545,7 @@ Page {
                         }
                         Text {
                             text: [srow.modelData.project, Fmt.entrypoint(srow.modelData.entrypoint),
-                                   srow.modelData.agents > 0 ? srow.modelData.agents + (srow.modelData.agents > 1 ? " agents" : " agent") : ""]
+                                   srow.modelData.agents > 0 ? (srow.modelData.agents > 1 ? qsTr("%1 agents") : qsTr("%1 agent")).arg(srow.modelData.agents) : ""]
                                   .filter(s => s && s.length).join(" · ")
                             color: Theme.text3
                             font.pixelSize: Theme.fsSmall
@@ -584,7 +584,7 @@ Page {
                 spacing: 10
                 Icon { name: "cloud"; size: 16; color: Theme.text3 }
                 Text {
-                    text: "Hors de cette machine"
+                    text: qsTr("Hors de cette machine")
                     color: Theme.text2
                     font.pixelSize: Theme.fsSmall
                     Layout.fillWidth: true
@@ -598,18 +598,18 @@ Page {
                 }
             }
             HoverHandler { id: nlh }
-            Tip { visible: nlh.hovered; text: "Points que le compteur a pris sans transcription sur cet ordinateur : claude.ai, mobile, sessions cloud ou une autre machine." }
+            Tip { visible: nlh.hovered; text: qsTr("Points que le compteur a pris sans transcription sur cet ordinateur : claude.ai, mobile, sessions cloud ou une autre machine.") }
         }
         // today: time spent with the user at the keyboard, and time agents worked alone
         Text {
             visible: pg.today.human_hours !== undefined && (pg.today.human_hours + (pg.today.autonomous_hours || 0)) > 0
-            text: "Aujourd'hui : " + Fmt.hours(pg.today.human_hours) + " avec toi · " + Fmt.hours(pg.today.autonomous_hours) + " d'agents en autonomie"
+            text: qsTr("Aujourd'hui : %1 avec toi · %2 d'agents en autonomie").arg(Fmt.hours(pg.today.human_hours)).arg(Fmt.hours(pg.today.autonomous_hours))
             color: Theme.text3
             font.pixelSize: Theme.fsSmall
             wrapMode: Text.WordWrap
             Layout.fillWidth: true
             HoverHandler { id: hah }
-            Tip { visible: hah.hovered; text: "Heures de la journée où tu as écrit au moins un message, et heures où des agents ont travaillé sans toi." }
+            Tip { visible: hah.hovered; text: qsTr("Heures de la journée où tu as écrit au moins un message, et heures où des agents ont travaillé sans toi.") }
         }
     }
 
@@ -644,8 +644,8 @@ Page {
     // ---------------------------------------------------------------- alerts
     Card {
         visible: Backend.hasData && pg.tab === "today" && (pg.d.alerts || []).length > 0
-        title: "Alertes récentes"
-        subtitle: "Notifications envoyées ces dernières 24 h"
+        title: qsTr("Alertes récentes")
+        subtitle: qsTr("Notifications envoyées ces dernières 24 h")
         Repeater {
             model: pg.d.alerts || []
             delegate: RowLayout {

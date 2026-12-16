@@ -24,10 +24,10 @@ impl Regime {
 
     pub fn label(self) -> &'static str {
         match self {
-            Regime::Busy => "Semaine de cours",
-            Regime::Free => "Vacances",
-            Regime::Normal => "Semaine normale",
-            Regime::Away => "Absence",
+            Regime::Busy => trs!("Semaine de cours", "School week"),
+            Regime::Free => trs!("Vacances", "Holiday"),
+            Regime::Normal => trs!("Semaine normale", "Normal week"),
+            Regime::Away => trs!("Absence", "Away"),
         }
     }
 

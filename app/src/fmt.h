@@ -1,4 +1,4 @@
-// French formatting of numbers, durations and dates (decimal comma, no-break spaces,
+// Formatting of numbers, durations and dates, French (source language) or English (decimal comma, no-break spaces,
 // "6 j 23 h", "jeu. 19 nov. à 21 h"), in the dashboard's time zone.
 #pragma once
 
@@ -16,14 +16,20 @@ class Fmt : public QObject
     Q_OBJECT
     QML_ELEMENT
     QML_SINGLETON
+    Q_PROPERTY(QString language READ language NOTIFY languageChanged)
 
 public:
-    explicit Fmt(QObject *parent = nullptr);
+    // No default argument on purpose: a default-constructible singleton is built by the QML engine
+    // itself, ignoring create(), and the UI would format with a second, unconfigured instance.
+    explicit Fmt(QObject *parent);
 
     static Fmt *instance();
     static Fmt *create(QQmlEngine *, QJSEngine *);
 
     void setTimeZone(const QString &iana);
+    /// "fr" (default) or "en": locale of numbers and of day/month names.
+    void setLanguage(const QString &lang);
+    QString language() const { return m_lang; }
 
     /// "34 %", "34,5 %"; "—" for undefined values.
     Q_INVOKABLE QString pct(const QVariant &v, int decimals = 0) const;
@@ -69,9 +75,13 @@ public:
     Q_INVOKABLE QString entrypoint(const QString &e) const;
     Q_INVOKABLE QString regime(const QString &r) const;
 
+signals:
+    void languageChanged();
+
 private:
     QDateTime local(const QVariant &ts) const;
     bool valid(const QVariant &v) const;
     QLocale m_loc;
+    QString m_lang = QStringLiteral("fr");
     QTimeZone m_tz;
 };

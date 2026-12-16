@@ -7,6 +7,7 @@
 
 class QWindow;
 class QMenu;
+class QAction;
 class Backend;
 #ifdef HAVE_KSNI
 class KStatusNotifierItem;
@@ -35,6 +36,9 @@ private:
     QWindow *m_window;
     Backend *m_backend;
     QMenu *m_menu = nullptr;
+    QAction *m_actOpen = nullptr;
+    QAction *m_actRefresh = nullptr;
+    QAction *m_actQuit = nullptr;
 #ifdef HAVE_KSNI
     KStatusNotifierItem *m_sni = nullptr;
 #else

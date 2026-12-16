@@ -26,7 +26,7 @@ QVariant parseJson(const QByteArray &bytes, QString *error)
     const QJsonDocument doc = QJsonDocument::fromJson(bytes, &pe);
     if (pe.error != QJsonParseError::NoError) {
         if (error)
-            *error = QStringLiteral("JSON invalide (%1)").arg(pe.errorString());
+            *error = QCoreApplication::translate("Backend", "JSON invalide (%1)").arg(pe.errorString());
         return {};
     }
     return doc.toVariant();
@@ -68,7 +68,7 @@ void setDotted(QVariantMap &root, const QStringList &path, const QVariant &value
 } // namespace
 
 Backend::Backend(const BackendOptions &opts, QObject *parent)
-    : QObject(parent), m_opts(opts)
+    : QObject(parent), m_opts(opts), m_lang(opts.language)
 {
     s_instance = this;
     if (!fixtureMode())
@@ -93,7 +93,7 @@ Backend::Backend(const BackendOptions &opts, QObject *parent)
         else
             m_loading = false;
         if (m_cld.isEmpty() && m_dashboard.isEmpty())
-            setError(QStringLiteral("Le programme « cld » est introuvable (CLD_BIN, ~/.local/bin, PATH)."));
+            setError(tr("Le programme « cld » est introuvable (CLD_BIN, ~/.local/bin, PATH)."));
     } else {
         m_loading = false;
     }
@@ -211,7 +211,7 @@ void Backend::loadDashboardFile()
     const QVariant v = parseJson(f.readAll(), &err);
     if (!v.isValid() || v.typeId() != QMetaType::QVariantMap) {
         // A half-written file cannot happen (atomic rename), so this is a real problem.
-        setError(QStringLiteral("dashboard.json illisible : %1").arg(err));
+        setError(tr("dashboard.json illisible : %1").arg(err));
         return;
     }
     m_fileMtime = mtime;
@@ -225,8 +225,20 @@ void Backend::loadDashboardFile()
     applyDashboard(map);
 }
 
+void Backend::setLanguage(const QString &lang)
+{
+    if ((lang != QLatin1String("fr") && lang != QLatin1String("en")) || lang == m_lang)
+        return;
+    m_lang = lang;
+    emit languageChanged(lang);
+}
+
 void Backend::applyDashboard(const QVariantMap &map)
 {
+    // The dashboard carries the language the user configured (cld translates its own texts);
+    // a missing field (old snapshot, fixtures) keeps the current one.
+    if (!m_opts.languagePinned)
+        setLanguage(map.value(QStringLiteral("lang")).toString());
     emit snapshot(map);
     if (!m_active && !m_opts.screenshot && !m_dashboard.isEmpty()) {
         m_pendingDashboard = map;  // QML bindings stay asleep while the window is hidden
@@ -304,7 +316,7 @@ void Backend::refresh()
     if (fixtureMode()) {
         m_fileMtime = {};
         loadDashboardFile();
-        emit toast(QStringLiteral("Données de démonstration rechargées"));
+        emit toast(tr("Données de démonstration rechargées"));
         return;
     }
     if (m_cld.isEmpty()) {
@@ -339,7 +351,7 @@ int Backend::call(const QString &method, const QVariantMap &args)
     }
     if (m_cld.isEmpty()) {
         QTimer::singleShot(0, this, [this, id] {
-            emit failed(id, QStringLiteral("Le programme « cld » est introuvable."));
+            emit failed(id, tr("Le programme « cld » est introuvable."));
         });
         return id;
     }
@@ -370,7 +382,7 @@ void Backend::runCli(int id, const QString &method, const QStringList &argv)
         if (e != QProcess::FailedToStart)
             return;
         setPending(-1);
-        const QString msg = QStringLiteral("Impossible de lancer cld : %1").arg(proc->errorString());
+        const QString msg = tr("Impossible de lancer cld : %1").arg(proc->errorString());
         if (id == m_dashboardCall) {
             m_dashboardCall = -1;
             m_refreshing = false;
@@ -388,11 +400,11 @@ void Backend::runCli(int id, const QString &method, const QStringList &argv)
         QVariant v = parseJson(out, &err);
         QString message;
         if (st != QProcess::NormalExit)
-            message = QStringLiteral("cld %1 a été interrompu").arg(method);
+            message = tr("cld %1 a été interrompu").arg(method);
         else if (v.typeId() == QMetaType::QVariantMap && v.toMap().contains(QStringLiteral("error")))
             message = v.toMap().value(QStringLiteral("error")).toMap().value(QStringLiteral("message")).toString();
         else if (code != 0)
-            message = QStringLiteral("cld %1 a échoué (code %2)").arg(method).arg(code);
+            message = tr("cld %1 a échoué (code %2)").arg(method).arg(code);
         else if (!v.isValid() && !out.trimmed().isEmpty())
             message = err;
         if (id == m_dashboardCall) {
@@ -404,7 +416,7 @@ void Backend::runCli(int id, const QString &method, const QStringList &argv)
                 if (m_lastError.startsWith(QStringLiteral("cld")))
                     setError(QString());
             } else {
-                setError(message.isEmpty() ? QStringLiteral("cld dashboard : réponse vide") : message);
+                setError(message.isEmpty() ? tr("cld dashboard : réponse vide") : message);
             }
             emit statusChanged();
             if (m_refreshQueued)
@@ -496,7 +508,7 @@ void Backend::answerFixture(int id, const QString &method, const QVariantMap &ar
             const QString raw = args.value(QStringLiteral("kind")).toString();
             const bool weekly = raw == QLatin1String("weekly");
             const QString kind = weekly ? raw : QStringLiteral("scoped:") + raw;
-            const QString label = weekly ? QStringLiteral("Reset hebdomadaire")
+            const QString label = weekly ? tr("Reset hebdomadaire")
                                          : QStringLiteral("Reset ") + raw.left(1).toUpper() + raw.mid(1);
             const QVariant expires = args.contains(QStringLiteral("expires"))
                 ? QVariant(args.value(QStringLiteral("expires")).toLongLong()) : QVariant();
@@ -555,7 +567,7 @@ void Backend::answerFixture(int id, const QString &method, const QVariantMap &ar
         emit result(id, answer);
         if (!week.isEmpty())
             applyDashboard(week);
-        emit toast(QStringLiteral("Mode démonstration : semaine d'exemple, le jour choisi n'est pas pris en compte."));
+        emit toast(tr("Mode démonstration : semaine d'exemple, le jour choisi n'est pas pris en compte."));
         return;
     }
 
@@ -574,13 +586,13 @@ void Backend::answerFixture(int id, const QString &method, const QVariantMap &ar
         QString err;
         const QVariant v = parseJson(f.readAll(), &err);
         if (!v.isValid()) {
-            emit failed(id, QStringLiteral("%1 : %2").arg(name, err));
+            emit failed(id, tr("%1 : %2").arg(name, err));
             return;
         }
         emit result(id, v);
         return;
     }
-    emit failed(id, QStringLiteral("Pas de fixture pour « %1 »").arg(method));
+    emit failed(id, tr("Pas de fixture pour « %1 »").arg(method));
 }
 
 void Backend::loadConfig()
@@ -620,7 +632,7 @@ void Backend::setConfig(const QString &key, const QVariant &value)
 void Backend::startCollector()
 {
     if (fixtureMode()) {
-        emit toast(QStringLiteral("Mode démonstration : le collecteur n'est pas démarré."));
+        emit toast(tr("Mode démonstration : le collecteur n'est pas démarré."));
         return;
     }
 #ifdef Q_OS_MACOS
@@ -639,8 +651,8 @@ void Backend::startCollector()
                                              QStringLiteral("cld-help.service")});
     const QString tool = QStringLiteral("systemctl");
 #endif
-    emit toast(ok ? QStringLiteral("Démarrage du collecteur…")
-                  : QStringLiteral("Impossible de lancer %1.").arg(tool));
+    emit toast(ok ? tr("Démarrage du collecteur…")
+                  : tr("Impossible de lancer %1.").arg(tool));
     QTimer::singleShot(4000, this, &Backend::refresh);
 }
 
@@ -650,14 +662,14 @@ void Backend::exportData()
                         + QStringLiteral("/Cadence-export-")
                         + QDate::currentDate().toString(Qt::ISODate);
     if (fixtureMode() || m_cld.isEmpty()) {
-        emit toast(fixtureMode() ? QStringLiteral("Mode démonstration : rien n'a été exporté.")
-                                 : QStringLiteral("Le programme « cld » est introuvable."));
+        emit toast(fixtureMode() ? tr("Mode démonstration : rien n'a été exporté.")
+                                 : tr("Le programme « cld » est introuvable."));
         return;
     }
     auto *proc = new QProcess(this);
     connect(proc, &QProcess::finished, this, [this, proc, dir](int code, QProcess::ExitStatus) {
-        emit toast(code == 0 ? QStringLiteral("Exporté dans %1").arg(dir)
-                             : QStringLiteral("L'export a échoué (code %1)").arg(code));
+        emit toast(code == 0 ? tr("Exporté dans %1").arg(dir)
+                             : tr("L'export a échoué (code %1)").arg(code));
         proc->deleteLater();
     });
     proc->start(m_cld, {QStringLiteral("export"), QStringLiteral("--format"), QStringLiteral("csv"),

@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use anyhow::{anyhow, bail, Context, Result};
+use cld_engine::{tr, trs};
 use serde::{Deserialize, Serialize};
 
 use crate::paths::{home, Paths};
@@ -11,6 +12,8 @@ use crate::paths::{home, Paths};
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Config {
+    /// Language of the texts: "fr", "en", or empty for the system's (CADENCE_LANG overrides it).
+    pub lang: String,
     /// IANA time zone; empty = system zone.
     pub tz: String,
     pub safety_margin_pts: f64,
@@ -168,6 +171,7 @@ pub fn default_plans() -> BTreeMap<String, PlanCfg> {
 impl Default for Config {
     fn default() -> Self {
         Config {
+            lang: String::new(),
             tz: String::new(),
             safety_margin_pts: 3.0,
             day_start_hour: 4,
@@ -332,22 +336,22 @@ fn parse_value(raw: &str) -> toml::Value {
 pub fn set_key(paths: &Paths, key: &str, raw: &str) -> Result<Config> {
     let f = paths.config_file();
     let mut table: toml::Table = match std::fs::read_to_string(&f) {
-        Ok(s) => toml::from_str(&s).context("config.toml illisible")?,
+        Ok(s) => toml::from_str(&s).context(trs!("config.toml illisible", "config.toml is unreadable"))?,
         Err(_) => toml::Table::new(),
     };
     let parts: Vec<&str> = key.split('.').filter(|p| !p.is_empty()).collect();
     if parts.is_empty() {
-        bail!("clé vide");
+        bail!(trs!("clé vide", "empty key"));
     }
     // Reject unknown top-level keys early.
     let known = serde_json::to_value(Config::default())?;
     if known.get(parts[0]).is_none() {
-        bail!("clé inconnue: {}", parts[0]);
+        bail!(tr!("clé inconnue: {}", "unknown key: {}", parts[0]));
     }
     let mut cur = &mut table;
     for p in &parts[..parts.len() - 1] {
         let e = cur.entry(p.to_string()).or_insert_with(|| toml::Value::Table(toml::Table::new()));
-        cur = e.as_table_mut().ok_or_else(|| anyhow!("{p} n'est pas une table"))?;
+        cur = e.as_table_mut().ok_or_else(|| anyhow!(tr!("{p} n'est pas une table", "{p} is not a table")))?;
     }
     let mut value = parse_value(raw);
     // Strings for string-typed keys stay strings even if they look like numbers.
@@ -356,7 +360,7 @@ pub fn set_key(paths: &Paths, key: &str, raw: &str) -> Result<Config> {
     }
     cur.insert(parts[parts.len() - 1].to_string(), value);
     let text = toml::to_string_pretty(&table)?;
-    let cfg = Config::from_toml(&text).context("valeur invalide pour cette clé")?;
+    let cfg = Config::from_toml(&text).context(trs!("valeur invalide pour cette clé", "invalid value for this key"))?;
     // Reject keys that serde silently ignored (typos in nested tables).
     let back = serde_json::to_value(&cfg)?;
     let mut node = &back;
@@ -364,7 +368,7 @@ pub fn set_key(paths: &Paths, key: &str, raw: &str) -> Result<Config> {
         node = match node.get(*p) {
             Some(n) => n,
             None if node.is_object() && (parts[0] == "plans" || parts[0] == "prices") && parts.len() >= 2 => break,
-            None => bail!("clé inconnue: {key}"),
+            None => bail!(tr!("clé inconnue: {key}", "unknown key: {key}")),
         };
     }
     std::fs::create_dir_all(&paths.config_dir)?;
@@ -406,4 +410,16 @@ mod tests {
         assert_eq!(parse_value("Europe/Paris"), toml::Value::String("Europe/Paris".into()));
         assert!(parse_value("[8, 18]").is_array());
     }
+}
+
+/// Sets the language of every text for this process: CADENCE_LANG, then the `lang` key of
+/// config.toml, then the system locale (French when it is French, English otherwise).
+pub fn init_lang(paths: &Paths) {
+    let env = |k: &str| std::env::var(k).ok();
+    let cfg = Config::load(paths).map(|c| c.lang).unwrap_or_default();
+    let (cl, lc_all, lc_msg, lang) = (env("CADENCE_LANG"), env("LC_ALL"), env("LC_MESSAGES"), env("LANG"));
+    cld_engine::lang::set(cld_engine::lang::resolve(
+        &[cl.as_deref(), Some(cfg.as_str())],
+        &[lc_all.as_deref(), lc_msg.as_deref(), lang.as_deref()],
+    ));
 }

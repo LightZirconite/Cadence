@@ -1140,6 +1140,7 @@ class Gen:
             "schema": 1,
             "generated_at": self.now,
             "app_version": "0.1.0",
+            "lang": "fr",
             "tz": "Europe/Paris",
             "account": {"plan_id": "ultra", "plan_label": "Ultra", "price_eur": 200.0,
                         "extra_usage_enabled": False, "org": "a1b2c3d4e5f6"},
