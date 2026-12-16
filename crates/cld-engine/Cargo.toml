@@ -1,6 +1,6 @@
 [package]
 name = "cld-engine"
-version = "0.2.1"
+version = "0.2.2"
 edition = "2021"
 description = "Pure forecasting engine for Claude quota meters"
 license = "AGPL-3.0-or-later"
