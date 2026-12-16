@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # End-to-end test of a release archive: install.sh installs it from a local copy of the GitHub
 # releases (file:// URLs), then the automatic update moves it to a newer (repacked) release,
-# a release with a bad checksum is refused, and the installed uninstaller removes everything.
+# a release with a bad checksum, a bad signature or none is refused, and the installed uninstaller
+# removes everything. Releases are signed with a throwaway key (minisign, or rsign from rsign2).
 #
 #   tools/test-release.sh dist/cadence-X.Y.Z-<platform>.tar.gz [--no-service]
 #
@@ -30,6 +31,20 @@ WORK=$(mktemp -d "${TMPDIR:-/tmp}/cadence-test.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
 export CADENCE_API_URL="file://$WORK/api"
 export CADENCE_DOWNLOAD_URL="file://$WORK/download"
+
+# A throwaway signing key, in place of the release key.
+if command -v minisign >/dev/null; then
+  minisign -G -W -p "$WORK/test.pub" -s "$WORK/test.key" >/dev/null
+  sign() { minisign -S -s "$WORK/test.key" -m "$1" -t "$2" >/dev/null </dev/null; }
+elif command -v rsign >/dev/null; then
+  rsign generate -E -W -p "$WORK/test.pub" -s "$WORK/test.key" >/dev/null
+  sign() { rsign sign -W -s "$WORK/test.key" -t "$2" "$1" >/dev/null; }
+else
+  printf 'minisign (or rsign) is needed to sign the test releases\n' >&2
+  exit 1
+fi
+CADENCE_MINISIGN_PUBKEY=$(tail -n 1 "$WORK/test.pub")
+export CADENCE_MINISIGN_PUBKEY
 BIN="$HOME/.local/bin"
 DATA="${XDG_DATA_HOME:-$HOME/.local/share}/cld-help"
 CONF="${XDG_CONFIG_HOME:-$HOME/.config}/cld-help/install.conf"
@@ -60,6 +75,7 @@ publish() {
   (cd "$dir" && for f in *.tar.gz; do
     if command -v sha256sum >/dev/null; then sha256sum "$f"; else shasum -a 256 "$f"; fi
   done >SHA256SUMS)
+  sign "$dir/SHA256SUMS" "cadence v$1"
   printf '{\n  "tag_name": "v%s",\n  "name": "Cadence %s"\n}\n' "$1" "$1" >"$WORK/api/releases/latest"
 }
 
@@ -81,8 +97,9 @@ if ((SERVICE)); then
     launchctl setenv CADENCE_API_URL "$CADENCE_API_URL"
     launchctl setenv CADENCE_DOWNLOAD_URL "$CADENCE_DOWNLOAD_URL"
     launchctl setenv CLD_HELP_NO_NOTIFY 1
+    launchctl setenv CADENCE_MINISIGN_PUBKEY "$CADENCE_MINISIGN_PUBKEY"
   else
-    systemctl --user set-environment CADENCE_API_URL="$CADENCE_API_URL" CADENCE_DOWNLOAD_URL="$CADENCE_DOWNLOAD_URL" CLD_HELP_NO_NOTIFY=1
+    systemctl --user set-environment CADENCE_API_URL="$CADENCE_API_URL" CADENCE_DOWNLOAD_URL="$CADENCE_DOWNLOAD_URL" CLD_HELP_NO_NOTIFY=1 CADENCE_MINISIGN_PUBKEY="$CADENCE_MINISIGN_PUBKEY"
   fi
 fi
 flags=(--no-plugin)
@@ -176,9 +193,35 @@ fi
 step "A release with a bad checksum is refused"
 publish "$VER3" "$(repack "$VER3")"
 printf '%064d  %s\n' 0 "cadence-$VER3-$PLATFORM.tar.gz" >"$WORK/download/v$VER3/SHA256SUMS"
+sign "$WORK/download/v$VER3/SHA256SUMS" "cadence v$VER3"
 if bash "$DATA/update.sh" --update; then fail "the update with a bad checksum succeeded"; fi
 check "the installed version is unchanged" '[[ $(kv "$CONF" VERSION) == "$VER2" ]]'
 check "update.state records the error" '[[ $(kv "$STATE" result) == error ]]'
+
+step "A release with a bad signature, another release's signature or none is refused"
+publish "$VER3" "$(repack "$VER3")"
+printf '\n' >>"$WORK/download/v$VER3/SHA256SUMS"
+if bash "$DATA/update.sh" --update; then fail "the update with a bad signature succeeded"; fi
+check "bad signature: the installed version is unchanged" '[[ $(kv "$CONF" VERSION) == "$VER2" ]]'
+publish "$VER3" "$(repack "$VER3")"
+sign "$WORK/download/v$VER3/SHA256SUMS" "cadence v$VER2"
+if bash "$DATA/update.sh" --update; then fail "the update signed for $VER2 succeeded"; fi
+check "signature of another release: the installed version is unchanged" '[[ $(kv "$CONF" VERSION) == "$VER2" ]]'
+publish "$VER3" "$(repack "$VER3")"
+rm "$WORK/download/v$VER3/SHA256SUMS.minisig"
+if bash "$DATA/update.sh" --update; then fail "the unsigned update succeeded"; fi
+check "no signature: the installed version is unchanged" '[[ $(kv "$CONF" VERSION) == "$VER2" ]]'
+check "update.state records the error" '[[ $(kv "$STATE" result) == error ]]'
+
+step "A release whose cld does not start is rolled back"
+broken=$(repack "$VER3")
+rm -rf "$WORK/broken" && mkdir -p "$WORK/broken" && tar -xzf "$broken" -C "$WORK/broken"
+printf '#!/bin/sh\nexit 1\n' >"$WORK/broken/cadence-$VER3-$PLATFORM/bin/cld"
+COPYFILE_DISABLE=1 tar -C "$WORK/broken" -czf "$broken" "cadence-$VER3-$PLATFORM"
+publish "$VER3" "$broken"
+if bash "$DATA/update.sh" --update; then fail "the update to a broken cld succeeded"; fi
+check "the previous cld is back and runs" '"$BIN/cld" --version'
+check "install.conf still records $VER2" '[[ $(kv "$CONF" VERSION) == "$VER2" ]]'
 
 step "Turn automatic updates off and on"
 "$BIN/cld" update --disable-auto

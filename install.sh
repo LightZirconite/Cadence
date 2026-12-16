@@ -36,8 +36,12 @@ Update options (`cld update` and the daily check run the installed copy,
   --enable-auto-update    turn the daily update on again
   --disable-auto-update   turn it off (`cld update` keeps working)
 
+Releases are signed with minisign. Updates check the signature with the installed cld; a first
+install checks it when minisign is installed (otherwise HTTPS and SHA256SUMS only).
+
 CADENCE_REPO (owner/name), CADENCE_API_URL and CADENCE_DOWNLOAD_URL point it at another
-repository or at a local copy of the releases (file:// URLs work), for forks and tests.
+repository or at a local copy of the releases (file:// URLs work), for forks and tests;
+CADENCE_MINISIGN_PUBKEY replaces the signing key.
 EOF
 }
 
@@ -45,6 +49,9 @@ REPO=${CADENCE_REPO:-LightZirconite/Cadence}
 API_URL=${CADENCE_API_URL:-https://api.github.com/repos/$REPO}
 DOWNLOAD_URL=${CADENCE_DOWNLOAD_URL:-https://github.com/$REPO/releases/download}
 GIT_URL=${CADENCE_GIT_URL:-https://github.com/$REPO.git}
+# The minisign key the releases are signed with (also built into cld, and in INSTALL.md).
+# CADENCE_MINISIGN_PUBKEY replaces it, for forks and tests.
+PUBKEY=${CADENCE_MINISIGN_PUBKEY:-RWTb/wYg7YdntEmGjzpfLk0ofpj3nDlQFGYFVI/5xqCuXT+MsTj0PvzO}
 
 DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
@@ -213,6 +220,30 @@ set_flags() { # CHANNEL
   return 0
 }
 
+# verify_signature VERSION: SHA256SUMS (in $WORK) is signed by the release key, for this version.
+# An update relies on the installed cld; a first install on minisign, when it is there.
+verify_signature() {
+  local ver=$1 sums="$WORK/SHA256SUMS" sig="$WORK/SHA256SUMS.minisig" cld="$HOME/.local/bin/cld"
+  if ! fetch "$DOWNLOAD_URL/v$ver/SHA256SUMS.minisig" "$sig" 2>/dev/null; then
+    ((!UPDATING)) || die "release $ver is not signed (SHA256SUMS.minisig missing): update refused"
+    warn "release $ver is not signed (SHA256SUMS.minisig missing); only its checksum is checked"
+    return 0
+  fi
+  if ((UPDATING)) && [[ -x $cld ]] && "$cld" verify-release --help >/dev/null 2>&1; then
+    CADENCE_MINISIGN_PUBKEY=$PUBKEY "$cld" verify-release "$sums" "$sig" --version "$ver" >/dev/null ||
+      die "bad signature on release $ver: update refused"
+  elif have minisign; then
+    minisign -Vq -P "$PUBKEY" -m "$sums" -x "$sig" || die "bad signature on release $ver"
+    grep -qx "trusted comment: cadence v$ver" "$sig" || die "the signature of release $ver is for another release"
+  elif ((UPDATING)); then
+    die "cannot check the signature of release $ver (the installed cld cannot, and minisign is missing)"
+  else
+    note "signature not checked (minisign is not installed): HTTPS and SHA256SUMS only"
+    return 0
+  fi
+  note "signature ok (cadence v$ver)"
+}
+
 install_prebuilt() { # VERSION PLATFORM
   local ver=$1 plat=$2 name asset want got
   name="cadence-$ver-$plat"
@@ -220,6 +251,7 @@ install_prebuilt() { # VERSION PLATFORM
   info "Downloading Cadence $ver ($plat)"
   fetch "$DOWNLOAD_URL/v$ver/$asset" "$WORK/$asset" || die "download failed: $DOWNLOAD_URL/v$ver/$asset"
   fetch "$DOWNLOAD_URL/v$ver/SHA256SUMS" "$WORK/SHA256SUMS" || die "download failed: $DOWNLOAD_URL/v$ver/SHA256SUMS"
+  verify_signature "$ver"
   want=$(awk -v f="$asset" '$2 == f || $2 == "*" f { print $1 }' "$WORK/SHA256SUMS" | head -n 1)
   [[ -n $want ]] || die "$asset is not listed in SHA256SUMS"
   got=$(sha256 "$WORK/$asset")
@@ -369,6 +401,12 @@ mode_update() {
   info "Updating Cadence $installed -> $latest"
   WORK=$(mktemp -d "${TMPDIR:-/tmp}/cadence.XXXXXX")
   UPDATING=1
+  # Keep the working cld: if the new one does not start, it comes back.
+  local bin="$HOME/.local/bin" f
+  mkdir -p "$WORK/previous"
+  for f in cld cld-help; do
+    if [[ -f $bin/$f ]]; then cp -p "$bin/$f" "$WORK/previous/$f"; fi
+  done
   set +e
   (
     set -e
@@ -376,6 +414,14 @@ mode_update() {
   )
   rc=$?
   set -e
+  if ((rc == 0)) && ! "$bin/cld" --version >/dev/null 2>&1; then
+    warn "the new cld does not start: putting Cadence $installed back"
+    for f in cld cld-help; do
+      if [[ -f $WORK/previous/$f ]]; then cp -p "$WORK/previous/$f" "$bin/$f.new.$$" && mv -f "$bin/$f.new.$$" "$bin/$f"; fi
+    done
+    kv_set "$CONF" "VERSION=$installed"
+    rc=97
+  fi
   if ((rc != 0)); then
     state_set "last_check=$t" "latest=$latest" "result=error" "error=$(oneline "installing $latest failed (exit $rc)")"
     die "installing Cadence $latest failed (see above); cld doctor shows what is installed"

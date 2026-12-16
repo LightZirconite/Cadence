@@ -14,6 +14,36 @@ use crate::util;
 
 pub const INSTALL_COMMAND: &str = "curl -fsSL https://raw.githubusercontent.com/LightZirconite/Cadence/main/install.sh | bash";
 
+/// The minisign key the releases are signed with (Ed25519, id B46787ED2006FFDB); the secret half
+/// lives only in the repository's GitHub Actions secrets. Also in install.sh and INSTALL.md.
+pub const RELEASE_PUBLIC_KEY: &str = "RWTb/wYg7YdntEmGjzpfLk0ofpj3nDlQFGYFVI/5xqCuXT+MsTj0PvzO";
+
+/// Checks `file` (a release's SHA256SUMS) against its minisign signature, made with
+/// [`RELEASE_PUBLIC_KEY`] for this very release: the signed (trusted) comment must be
+/// `cadence vVERSION`, so that an older signed SHA256SUMS cannot be passed off as a newer release.
+/// CADENCE_MINISIGN_PUBKEY replaces the key, for forks and for tools/test-release.sh.
+pub fn verify_release(file: &Path, signature: &Path, version: &str) -> Result<()> {
+    let key_b64 = std::env::var("CADENCE_MINISIGN_PUBKEY").ok().filter(|k| !k.trim().is_empty());
+    check_signature(
+        key_b64.as_deref().unwrap_or(RELEASE_PUBLIC_KEY),
+        &std::fs::read(file).with_context(|| format!("reading {}", file.display()))?,
+        &std::fs::read_to_string(signature).with_context(|| format!("reading {}", signature.display()))?,
+        version,
+    )
+}
+
+fn check_signature(key_b64: &str, content: &[u8], signature: &str, version: &str) -> Result<()> {
+    use minisign_verify::{PublicKey, Signature};
+    let key = PublicKey::from_base64(key_b64.trim()).map_err(|e| anyhow::anyhow!("invalid public key: {e}"))?;
+    let sig = Signature::decode(signature).map_err(|e| anyhow::anyhow!("invalid signature file: {e}"))?;
+    key.verify(content, &sig, false).map_err(|e| anyhow::anyhow!("bad signature: {e}"))?;
+    let want = format!("cadence v{version}");
+    if sig.trusted_comment().trim() != want {
+        bail!("the signature is for « {} », not « {want} »", sig.trusted_comment().trim());
+    }
+    Ok(())
+}
+
 /// Where packaging/install.sh records the installation (XDG paths, like the script itself).
 pub fn install_conf() -> PathBuf {
     paths::xdg_config_home().join("cld-help/install.conf")
@@ -150,6 +180,28 @@ fn status_from(conf: Option<&HashMap<String, String>>, state: Option<&HashMap<St
 
 #[cfg(test)]
 mod tests {
+    // A throwaway key (not the release key) and a signature it made with « cadence v1.2.3 ».
+    const TEST_KEY: &str = "RWQljuIdTvC5NKFalP/Tw4CfgaEofU0UDLchJv7rA7qYjXOTv+zfKeuP";
+    const TEST_SUMS: &[u8] = b"abc  cadence-1.2.3-linux-x86_64.tar.gz\n";
+    const TEST_SIG: &str = "untrusted comment: signature from rsign secret key
+RUQljuIdTvC5NLZ0/4S/UTHcDzUR8pVG01DaMjSFEvTNnix1PqFMUO3E06fOgc91ost+De3OjkmNTqOfNjf9wr3lqF4sS6Dg9gU=
+trusted comment: cadence v1.2.3
+rqJZexXiUvWtNjT/eRRPCqnmoiT0WCdeDEUJ8CHXrNxNrl571rqEQ0dDG068j8EIXjmLKySIzY74n1IseXbUCw==
+";
+
+    #[test]
+    fn signature_accepts_the_signed_release() {
+        check_signature(TEST_KEY, TEST_SUMS, TEST_SIG, "1.2.3").unwrap();
+    }
+
+    #[test]
+    fn signature_refuses_tampering_another_version_or_key() {
+        assert!(check_signature(TEST_KEY, b"abd  cadence-1.2.3-linux-x86_64.tar.gz\n", TEST_SIG, "1.2.3").is_err());
+        assert!(check_signature(TEST_KEY, TEST_SUMS, TEST_SIG, "1.2.4").is_err());
+        assert!(check_signature(RELEASE_PUBLIC_KEY, TEST_SUMS, TEST_SIG, "1.2.3").is_err());
+        assert!(check_signature(TEST_KEY, TEST_SUMS, "not a signature", "1.2.3").is_err());
+    }
+
     use super::*;
 
     fn kv(pairs: &[(&str, &str)]) -> HashMap<String, String> {

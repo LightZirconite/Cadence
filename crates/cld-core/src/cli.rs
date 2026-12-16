@@ -92,6 +92,17 @@ pub enum Cmd {
         #[arg(long, conflicts_with = "check")]
         disable_auto: bool,
     },
+    /// Check a release's SHA256SUMS against its minisign signature (used by the updater).
+    #[command(hide = true)]
+    VerifyRelease {
+        /// The signed file (SHA256SUMS).
+        file: PathBuf,
+        /// Its signature (SHA256SUMS.minisig).
+        signature: PathBuf,
+        /// The release it must belong to: the signature's trusted comment is "cadence vVERSION".
+        #[arg(long)]
+        version: String,
+    },
 }
 
 #[derive(Subcommand)]

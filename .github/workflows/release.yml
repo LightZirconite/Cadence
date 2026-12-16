@@ -4,7 +4,8 @@
 #
 # The tag must match the version in crates/cld-core/Cargo.toml and app/CMakeLists.txt. build.yml
 # (the same jobs as CI) builds and tests the archives, then they are attached to a GitHub release
-# with their SHA256SUMS: install.sh and the automatic updates download them from there.
+# with their SHA256SUMS, signed with minisign (key in the MINISIGN_SECRET_KEY secret): install.sh
+# and the automatic updates download them from there and check the signature.
 # Started by hand (Actions > Release > Run workflow), it builds and tests without publishing.
 name: Release
 
@@ -66,6 +67,20 @@ jobs:
       - name: Checksums
         working-directory: dist
         run: sha256sum cadence-*.tar.gz | tee SHA256SUMS
+      # The trusted (signed) comment names the release: an older SHA256SUMS cannot pass for it.
+      - name: Signature
+        working-directory: dist
+        env:
+          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update && sudo apt-get install -y minisign
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$MINISIGN_SECRET_KEY" >"$key"
+          minisign -S -s "$key" -m SHA256SUMS -t "cadence v$VERSION" </dev/null
+          minisign -V -P RWTb/wYg7YdntEmGjzpfLk0ofpj3nDlQFGYFVI/5xqCuXT+MsTj0PvzO -m SHA256SUMS
       - name: GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -81,6 +96,6 @@ jobs:
             echo
             echo 'Or let your AI agent do it: see the [README](https://github.com/LightZirconite/Cadence#readme).'
           } >notes.md
-          gh release create "v$VERSION" dist/cadence-*.tar.gz dist/SHA256SUMS \
+          gh release create "v$VERSION" dist/cadence-*.tar.gz dist/SHA256SUMS dist/SHA256SUMS.minisig \
             --repo "$GITHUB_REPOSITORY" --verify-tag --title "Cadence $VERSION" \
             --notes-file notes.md --generate-notes

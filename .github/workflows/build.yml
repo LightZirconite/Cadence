@@ -97,7 +97,9 @@ jobs:
           echo "XDG_RUNTIME_DIR=/run/user/$uid" >>"$GITHUB_ENV"
           echo "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus" >>"$GITHUB_ENV"
       - name: Install, automatic update, uninstall
-        run: tools/test-release.sh dist/cadence-*-linux-x86_64.tar.gz
+        run: |
+          sudo apt-get install -y minisign
+          tools/test-release.sh dist/cadence-*-linux-x86_64.tar.gz
       - name: The collector service, if something failed
         if: failure()
         run: |
@@ -183,4 +185,6 @@ jobs:
           path: shots/
           if-no-files-found: ignore
       - name: Install, automatic update, uninstall
-        run: tools/test-release.sh dist/cadence-*-macos-universal.tar.gz
+        run: |
+          brew install minisign
+          tools/test-release.sh dist/cadence-*-macos-universal.tar.gz

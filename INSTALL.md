@@ -123,8 +123,9 @@ user wants otherwise or step 2 said so.
 | `--dry-run` | print what would be done, change nothing |
 
 What the installer does: finds the latest release on GitHub, downloads the archive for this
-system with its `SHA256SUMS` and checks the checksum, then installs (no `sudo`, everything under
-the home directory):
+system with its `SHA256SUMS` and the signature `SHA256SUMS.minisig`, checks the signature (when
+`minisign` is installed; otherwise it says so and relies on HTTPS) and the checksum, then installs
+(no `sudo`, everything under the home directory):
 
 | What | Linux | macOS |
 |---|---|---|
@@ -216,9 +217,11 @@ reset grants offered by Claude, and every other setting are in the app's setting
 
 - **Automatic**: once a day (systemd timer on Linux, launchd agent on macOS), the installed
   updater `~/.local/share/cld-help/update.sh --update --auto` asks GitHub for the latest release.
-  When it is newer, it downloads it, checks its SHA256 checksum and reinstalls with the same
-  options, keeping the data. The service restarts on the new version; the user gets a desktop
-  notification. A check that ran less than 12 hours ago is skipped.
+  When it is newer, it downloads it, checks its signature with the installed `cld` (an unsigned
+  release, a bad signature or the signature of another release is refused), checks its SHA256
+  checksum and reinstalls with the same options, keeping the data. If the new `cld` does not
+  start, the previous one is put back. The service restarts on the new version; the user gets a
+  desktop notification. A check that ran less than 12 hours ago is skipped.
 - **By hand**: `cld update` (or rerun the install command). `cld update --check` only compares.
 - **Turn off / on**: `cld update --disable-auto`, `cld update --enable-auto`.
 - **Status**: the *Mises à jour automatiques* line of `cld doctor` (also in the app's settings),
@@ -227,6 +230,24 @@ reset grants offered by Claude, and every other setting are in the app's setting
   `~/.local/state/cld-help/update.log`.
 - An installation built from a clone of the repository (`CHANNEL=dev` in `install.conf`) never
   updates itself: update it with `git pull`, then `packaging/install.sh`.
+
+## 7b. Verify a release by hand
+
+Every release since 0.1.1 has `SHA256SUMS` signed with [minisign](https://jedisct1.github.io/minisign/).
+The public key is:
+
+```text
+RWTb/wYg7YdntEmGjzpfLk0ofpj3nDlQFGYFVI/5xqCuXT+MsTj0PvzO
+```
+
+Download the archive, `SHA256SUMS` and `SHA256SUMS.minisig` of a release, then:
+
+```sh
+minisign -V -P RWTb/wYg7YdntEmGjzpfLk0ofpj3nDlQFGYFVI/5xqCuXT+MsTj0PvzO -m SHA256SUMS
+sha256sum -c --ignore-missing SHA256SUMS      # macOS: shasum -a 256 -c --ignore-missing SHA256SUMS
+```
+
+The first command must print `Trusted comment: cadence vX.Y.Z` for the release you downloaded.
 
 ## 8. Uninstall
 

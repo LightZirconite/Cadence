@@ -63,6 +63,9 @@ fn main() {
                 Cmd::Debug { what: DebugCmd::EngineInput } => cli::debug_engine_input(&p),
                 Cmd::Export { format, out } => cli::export(&p, &format, &out),
                 Cmd::OpenApp => cli::open_app(),
+                Cmd::VerifyRelease { file, signature, version } => cld_core::update::verify_release(&file, &signature, &version).map(|()| {
+                    println!("signature ok (cadence v{version})");
+                }),
                 Cmd::Update { check, enable_auto, disable_auto } => cld_core::update::run(check, enable_auto, disable_auto).map(|code| {
                     if code != 0 {
                         std::process::exit(code);
