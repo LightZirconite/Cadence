@@ -36,7 +36,10 @@ export CADENCE_DOWNLOAD_URL="file://$WORK/download"
 
 # A throwaway signing key, in place of the release key.
 if command -v minisign >/dev/null; then
-  minisign -G -W -p "$WORK/test.pub" -s "$WORK/test.key" >/dev/null
+  # Ed25519, like the release key: minisign 2 makes SLH-DSA keys (and .minisig2 files) without -E,
+  # an option that earlier versions do not have.
+  minisign -G -E -W -p "$WORK/test.pub" -s "$WORK/test.key" >/dev/null 2>&1 ||
+    minisign -G -W -p "$WORK/test.pub" -s "$WORK/test.key" >/dev/null
   sign() { minisign -S -s "$WORK/test.key" -m "$1" -t "$2" >/dev/null </dev/null; }
 elif command -v rsign >/dev/null; then
   rsign generate -E -W -p "$WORK/test.pub" -s "$WORK/test.key" >/dev/null
@@ -78,6 +81,7 @@ publish() {
     if command -v sha256sum >/dev/null; then sha256sum "$f"; else shasum -a 256 "$f"; fi
   done >SHA256SUMS)
   sign "$dir/SHA256SUMS" "cadence v$1"
+  [[ -s $dir/SHA256SUMS.minisig ]] || fail "the signing tool did not write SHA256SUMS.minisig"
   printf '{\n  "tag_name": "v%s",\n  "name": "Cadence %s"\n}\n' "$1" "$1" >"$WORK/api/releases/latest"
 }
 
