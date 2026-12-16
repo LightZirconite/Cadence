@@ -44,6 +44,19 @@ jobs:
             exit 1
           fi
           echo "version=$cargo" >>"$GITHUB_OUTPUT"
+      # Before half an hour of builds: the key can sign, and it is the one the updates trust.
+      - name: The signing key works
+        env:
+          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -qq -y minisign >/dev/null
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          printf '%s\n' "$MINISIGN_SECRET_KEY" >"$dir/key"
+          echo test >"$dir/file"
+          minisign -S -s "$dir/key" -m "$dir/file" -t "cadence signing test" <<<""
+          minisign -V -P RWTb/wYg7YdntEmGjzpfLk0ofpj3nDlQFGYFVI/5xqCuXT+MsTj0PvzO -m "$dir/file"
 
   build:
     needs: version
@@ -79,7 +92,8 @@ jobs:
           key=$(mktemp)
           trap 'rm -f "$key"' EXIT
           printf '%s\n' "$MINISIGN_SECRET_KEY" >"$key"
-          minisign -S -s "$key" -m SHA256SUMS -t "cadence v$VERSION" </dev/null
+          # The key has an empty password (rsign generate -W): minisign still asks for it.
+          minisign -S -s "$key" -m SHA256SUMS -t "cadence v$VERSION" <<<""
           minisign -V -P RWTb/wYg7YdntEmGjzpfLk0ofpj3nDlQFGYFVI/5xqCuXT+MsTj0PvzO -m SHA256SUMS
       - name: GitHub release
         env:
