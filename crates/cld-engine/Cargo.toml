@@ -3,7 +3,7 @@ name = "cld-engine"
 version = "0.1.0"
 edition = "2021"
 description = "Pure forecasting engine for Claude quota meters"
-license = "MIT"
+license = "AGPL-3.0-or-later"
 
 [features]
 # Exposes the synthetic data generator (`cld_engine::synth`) outside the crate's own tests,

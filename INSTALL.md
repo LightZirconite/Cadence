@@ -15,7 +15,7 @@ You are an agent installing Cadence for a user. This file has everything you nee
 
 Cadence tracks the user's Claude subscription quota (the weekly limits shown in Claude's usage
 settings) and forecasts where each week will end. Repository:
-<https://github.com/LightZirconite/Cadence> (MIT license, independent project, not affiliated with
+<https://github.com/LightZirconite/Cadence> (AGPL-3.0 license, independent project, not affiliated with
 Anthropic). Its interface is in French.
 
 It has four parts, all installed for the current user only:

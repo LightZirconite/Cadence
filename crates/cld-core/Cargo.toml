@@ -3,7 +3,7 @@ name = "cld-core"
 version = "0.1.0"
 edition = "2021"
 description = "Collector, storage, JSON API and CLI for Cadence (Claude quota tracker)"
-license = "MIT"
+license = "AGPL-3.0-or-later"
 
 [lib]
 name = "cld_core"
