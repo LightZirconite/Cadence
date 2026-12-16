@@ -16,7 +16,15 @@ qt_add_executable(cld-help
     src/backend.h src/backend.cpp
     src/fmt.h src/fmt.cpp
     src/tray.h src/tray.cpp
+    src/appearance.h src/appearance.cpp
 )
+
+# Linux: the desktop portal says whether the system is in dark mode (src/portal_linux.cpp).
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    find_package(Qt6 6.8 REQUIRED COMPONENTS DBus)
+    target_sources(cld-help PRIVATE src/portal_linux.cpp)
+    target_link_libraries(cld-help PRIVATE Qt6::DBus)
+endif()
 
 set_source_files_properties(qml/Theme.qml qml/FreshState.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 

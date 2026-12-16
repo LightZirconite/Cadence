@@ -12,10 +12,10 @@ Rectangle {
     property color dotColor: "transparent"
     readonly property color fg: tone.length ? Theme.tone(tone) : Theme.text2
 
-    implicitHeight: 24
-    implicitWidth: row.implicitWidth + 18
+    implicitHeight: 26
+    implicitWidth: row.implicitWidth + 20
     radius: height / 2
-    color: tone.length ? Theme.toneSoft(tone, strong ? 0.22 : undefined) : Theme.surface2
+    color: tone.length ? Theme.toneSoft(tone, strong ? 0.22 : undefined) : (Theme.dark ? Theme.surface2 : Theme.surface)
     border.width: tone.length ? 0 : 1
     border.color: Theme.border
 

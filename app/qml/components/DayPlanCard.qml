@@ -12,6 +12,7 @@ import Cadence
 // restarts from zero that day.
 Card {
     id: plan
+    padding: 20  // eight days still fit a 1280 px window next to the rail
     property var meter: null    // the primary MeterOutput
 
     readonly property var days: meter ? meter.days || [] : []
@@ -125,7 +126,7 @@ Card {
         readonly property alias hovered: swArea.containsMouse
         signal picked()
         // three switches when a reset can be planned: narrower, to fit the smallest card
-        width: plan.canPlanReset ? 28 : 36
+        width: plan.canPlanReset ? 26 : 34
         height: 24
         radius: 8
         opacity: busy ? 0.5 : 1
@@ -178,8 +179,8 @@ Card {
 
         Row {
             id: dayRow
-            spacing: 8
-            readonly property real cw: Math.max(112, (strip.width - spacing * (plan.days.length - 1)) / Math.max(1, plan.days.length))
+            spacing: 6
+            readonly property real cw: Math.max(108, Math.floor((strip.width - spacing * (plan.days.length - 1)) / Math.max(1, plan.days.length)))
             Repeater {
                 model: plan.days
                 delegate: Rectangle {
@@ -314,8 +315,8 @@ Card {
                         visible: !dc.past && plan.canSetModes
                         anchors.left: parent.left
                         anchors.bottom: parent.bottom
-                        anchors.margins: 11
-                        spacing: 6
+                        anchors.margins: 10
+                        spacing: 5
                         ModeSwitch {
                             id: pushSw
                             icon: "bolt"

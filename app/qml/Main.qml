@@ -47,7 +47,18 @@ T.ApplicationWindow {
         sequence: "Esc"
         onActivated: Backend.trayAvailable ? win.hide() : win.showMinimized()
     }
-    Shortcut { sequence: StandardKey.Quit; onActivated: Qt.quit() }
+    Shortcut { sequences: [StandardKey.Quit]; onActivated: Qt.quit() }
+
+    // a faint wash of the accent at the top of the content area
+    Rectangle {
+        x: win.navMode === "bottom" ? 0 : (win.navMode === "full" ? 228 : 76)
+        width: parent.width - x
+        height: 340
+        gradient: Gradient {
+            GradientStop { position: 0; color: Theme.alpha(Theme.accent, Theme.dark ? 0.075 : 0.06) }
+            GradientStop { position: 1; color: Theme.alpha(Theme.accent, 0) }
+        }
+    }
 
     RowLayout {
         anchors.fill: parent
@@ -155,7 +166,7 @@ T.ApplicationWindow {
         width: Math.min(win.width - 32, toastText.implicitWidth + 36)
         height: toastText.implicitHeight + 20
         radius: 12
-        color: Theme.dark ? "#2A2D37" : "#1D2027"
+        color: Theme.dark ? "#2A2D37" : "#1A1D24"
         opacity: text.length > 0 ? 1 : 0
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: Theme.dur } }

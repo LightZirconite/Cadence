@@ -22,9 +22,25 @@ Rectangle {
     implicitWidth: col.implicitWidth + padding * 2
     Layout.fillWidth: true
 
+    // soft two-step shadow (light theme): a tight contact line and a wide, faint halo
+    Rectangle {
+        z: -1
+        visible: Theme.shadow.a > 0
+        x: -1; y: 1; width: parent.width + 2; height: parent.height + 1
+        radius: parent.radius + 1
+        color: Theme.shadow
+    }
+    Rectangle {
+        z: -2
+        visible: Theme.shadow.a > 0
+        x: -2; y: 3; width: parent.width + 4; height: parent.height + 3
+        radius: parent.radius + 2
+        color: Theme.alpha(Theme.shadow, Theme.shadow.a * 0.45)
+    }
     Rectangle {
         anchors.fill: parent
-        radius: parent.radius
+        anchors.margins: 1
+        radius: parent.radius - 1
         color: card.tint
         visible: card.tint.a > 0
     }
@@ -51,8 +67,9 @@ Rectangle {
                         text: card.title
                         visible: text.length > 0
                         color: Theme.text
-                        font.pixelSize: Theme.fsH2
+                        font.pixelSize: Theme.fsH2 + 1
                         font.weight: Font.DemiBold
+                        font.letterSpacing: -0.2
                         elide: Text.ElideRight
                         Layout.maximumWidth: col.width - headerExtra.implicitWidth - 40
                     }
@@ -62,7 +79,9 @@ Rectangle {
                     text: card.subtitle
                     visible: text.length > 0
                     color: Theme.text3
-                    font.pixelSize: Theme.fsSmall
+                    font.pixelSize: Theme.fsSmall + 0.5
+                    wrapMode: Text.WordWrap
+                    maximumLineCount: 2
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                 }

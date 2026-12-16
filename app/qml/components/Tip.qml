@@ -25,8 +25,8 @@ T.ToolTip {
     }
     width: Math.min(implicitWidth, 320)
     background: Rectangle {
-        color: Theme.dark ? "#2A2D37" : "#FFFFFF"
-        radius: 10
+        color: Theme.dark ? "#252832" : "#FFFFFF"
+        radius: 11
         border.width: 1
         border.color: Theme.borderStrong
     }

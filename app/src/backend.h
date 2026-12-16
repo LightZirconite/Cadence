@@ -10,6 +10,7 @@
 #include <QtQml/qqmlregistration.h>
 
 class QProcess;
+class SystemAppearance;
 class QQmlEngine;
 class QJSEngine;
 
@@ -42,6 +43,10 @@ class Backend : public QObject
     Q_PROPERTY(int pending READ pending NOTIFY pendingChanged)
     Q_PROPERTY(bool animations READ animations CONSTANT)
     Q_PROPERTY(QString forcedTheme READ forcedTheme CONSTANT)
+    /// The desktop is in dark mode (followed live; see appearance.h).
+    Q_PROPERTY(bool systemDark READ systemDark NOTIFY systemDarkChanged)
+    /// The theme chosen in the settings: "system" (default), "light" or "dark".
+    Q_PROPERTY(QString themeMode READ themeMode NOTIFY configChanged)
     Q_PROPERTY(QString initialPage READ initialPage CONSTANT)
     Q_PROPERTY(QString initialTab READ initialTab CONSTANT)
     Q_PROPERTY(bool trayAvailable READ trayAvailable NOTIFY trayAvailableChanged)
@@ -70,6 +75,8 @@ public:
     int pending() const { return m_pending; }
     bool animations() const { return m_opts.animations; }
     QString forcedTheme() const { return m_opts.forcedTheme; }
+    bool systemDark() const;
+    QString themeMode() const;
     QString initialPage() const { return m_opts.initialPage; }
     QString initialTab() const { return m_opts.initialTab; }
     bool trayAvailable() const { return m_trayAvailable; }
@@ -108,6 +115,7 @@ signals:
     void pendingChanged();
     void trayAvailableChanged();
     void closeToTrayChanged();
+    void systemDarkChanged();
     void configChanged();
     void languageChanged(const QString &lang);
     void result(int requestId, const QVariant &data);
@@ -141,6 +149,7 @@ private:
     QVariantList m_fixtureResets;
     bool m_fixtureResetsLoaded = false;
     QString m_lastError;
+    SystemAppearance *m_appearance = nullptr;  // null when the theme is forced (screenshots)
     QFileSystemWatcher m_watcher;
     QTimer m_debounce;
     QTimer m_tick;  // 30 s fallback + clock for relative times, visible only

@@ -179,6 +179,16 @@ Page {
                 Toggle { checked: Backend.closeToTray; onToggled: (v) => pg.set("gui.close_to_tray", v) }
             }
             SettingRow {
+                label: qsTr("Thème")
+                description: qsTr("« Système » suit le mode clair ou sombre de l'ordinateur, même quand il change pendant que Cadence est ouvert.")
+                Segmented {
+                    compact: true
+                    model: [{ value: "system", label: qsTr("Système") }, { value: "light", label: qsTr("Clair") }, { value: "dark", label: qsTr("Sombre") }]
+                    current: Backend.themeMode
+                    onPicked: (v) => pg.set("gui.theme", v)
+                }
+            }
+            SettingRow {
                 label: qsTr("Fuseau horaire")
                 description: qsTr("Pour les jours, les heures et le début de la journée.")
                 Text { text: pg.cfg.tz || Backend.dashboard.tz || "—"; color: Theme.text; font.pixelSize: Theme.fsBody; font.weight: Font.Medium }

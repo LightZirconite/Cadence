@@ -1,4 +1,5 @@
 #include "backend.h"
+#include "appearance.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -71,6 +72,10 @@ Backend::Backend(const BackendOptions &opts, QObject *parent)
     : QObject(parent), m_opts(opts), m_lang(opts.language)
 {
     s_instance = this;
+    if (m_opts.forcedTheme.isEmpty()) {
+        m_appearance = new SystemAppearance(this);
+        connect(m_appearance, &SystemAppearance::darkChanged, this, &Backend::systemDarkChanged);
+    }
     if (!fixtureMode())
         m_cld = findCld();
 
@@ -169,6 +174,17 @@ bool Backend::closeToTray() const
 {
     const QVariantMap gui = m_config.value(QStringLiteral("gui")).toMap();
     return gui.value(QStringLiteral("close_to_tray"), true).toBool();
+}
+
+bool Backend::systemDark() const
+{
+    return m_appearance ? m_appearance->dark() : m_opts.forcedTheme != QLatin1String("light");
+}
+
+QString Backend::themeMode() const
+{
+    const QString t = m_config.value(QStringLiteral("gui")).toMap().value(QStringLiteral("theme")).toString();
+    return t == QLatin1String("light") || t == QLatin1String("dark") ? t : QStringLiteral("system");
 }
 
 void Backend::setTrayAvailable(bool v)

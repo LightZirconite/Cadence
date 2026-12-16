@@ -4,98 +4,98 @@
 <context>
     <name>Backend</name>
     <message>
-        <location filename="../src/backend.cpp" line="29"/>
+        <location filename="../src/backend.cpp" line="30"/>
         <source>JSON invalide (%1)</source>
         <translation>Invalid JSON (%1)</translation>
     </message>
     <message>
-        <location filename="../src/backend.cpp" line="96"/>
+        <location filename="../src/backend.cpp" line="101"/>
         <source>Le programme « cld » est introuvable (CLD_BIN, ~/.local/bin, PATH).</source>
         <translation>The &quot;cld&quot; program was not found (CLD_BIN, ~/.local/bin, PATH).</translation>
     </message>
     <message>
-        <location filename="../src/backend.cpp" line="214"/>
+        <location filename="../src/backend.cpp" line="230"/>
         <source>dashboard.json illisible : %1</source>
         <translation>dashboard.json unreadable: %1</translation>
     </message>
     <message>
-        <location filename="../src/backend.cpp" line="319"/>
+        <location filename="../src/backend.cpp" line="335"/>
         <source>Données de démonstration rechargées</source>
         <translation>Demo data reloaded</translation>
     </message>
     <message>
-        <location filename="../src/backend.cpp" line="354"/>
-        <location filename="../src/backend.cpp" line="666"/>
+        <location filename="../src/backend.cpp" line="370"/>
+        <location filename="../src/backend.cpp" line="682"/>
         <source>Le programme « cld » est introuvable.</source>
         <translation>The &quot;cld&quot; program was not found.</translation>
     </message>
     <message>
-        <location filename="../src/backend.cpp" line="385"/>
+        <location filename="../src/backend.cpp" line="401"/>
         <source>Impossible de lancer cld : %1</source>
         <translation>Could not start cld: %1</translation>
     </message>
     <message>
-        <location filename="../src/backend.cpp" line="403"/>
+        <location filename="../src/backend.cpp" line="419"/>
         <source>cld %1 a été interrompu</source>
         <translation>cld %1 was interrupted</translation>
     </message>
     <message>
-        <location filename="../src/backend.cpp" line="407"/>
+        <location filename="../src/backend.cpp" line="423"/>
         <source>cld %1 a échoué (code %2)</source>
         <translation>cld %1 failed (code %2)</translation>
     </message>
     <message>
-        <location filename="../src/backend.cpp" line="419"/>
+        <location filename="../src/backend.cpp" line="435"/>
         <source>cld dashboard : réponse vide</source>
         <translation>cld dashboard: empty response</translation>
     </message>
     <message>
-        <location filename="../src/backend.cpp" line="511"/>
+        <location filename="../src/backend.cpp" line="527"/>
         <source>Reset hebdomadaire</source>
         <translation>Weekly reset</translation>
     </message>
     <message>
-        <location filename="../src/backend.cpp" line="570"/>
+        <location filename="../src/backend.cpp" line="586"/>
         <source>Mode démonstration : semaine d&apos;exemple, le jour choisi n&apos;est pas pris en compte.</source>
         <translation>Demo mode: sample week, the chosen day is not taken into account.</translation>
     </message>
     <message>
-        <location filename="../src/backend.cpp" line="589"/>
+        <location filename="../src/backend.cpp" line="605"/>
         <source>%1 : %2</source>
         <translation>%1: %2</translation>
     </message>
     <message>
-        <location filename="../src/backend.cpp" line="595"/>
+        <location filename="../src/backend.cpp" line="611"/>
         <source>Pas de fixture pour « %1 »</source>
         <translation>No fixture for &quot;%1&quot;</translation>
     </message>
     <message>
-        <location filename="../src/backend.cpp" line="635"/>
+        <location filename="../src/backend.cpp" line="651"/>
         <source>Mode démonstration : le collecteur n&apos;est pas démarré.</source>
         <translation>Demo mode: the collector is not started.</translation>
     </message>
     <message>
-        <location filename="../src/backend.cpp" line="654"/>
+        <location filename="../src/backend.cpp" line="670"/>
         <source>Démarrage du collecteur…</source>
         <translation>Starting the collector…</translation>
     </message>
     <message>
-        <location filename="../src/backend.cpp" line="655"/>
+        <location filename="../src/backend.cpp" line="671"/>
         <source>Impossible de lancer %1.</source>
         <translation>Could not start %1.</translation>
     </message>
     <message>
-        <location filename="../src/backend.cpp" line="665"/>
+        <location filename="../src/backend.cpp" line="681"/>
         <source>Mode démonstration : rien n&apos;a été exporté.</source>
         <translation>Demo mode: nothing was exported.</translation>
     </message>
     <message>
-        <location filename="../src/backend.cpp" line="671"/>
+        <location filename="../src/backend.cpp" line="687"/>
         <source>Exporté dans %1</source>
         <translation>Exported to %1</translation>
     </message>
     <message>
-        <location filename="../src/backend.cpp" line="672"/>
+        <location filename="../src/backend.cpp" line="688"/>
         <source>L&apos;export a échoué (code %1)</source>
         <translation>Export failed (code %1)</translation>
     </message>
@@ -111,221 +111,221 @@
 <context>
     <name>DayPlanCard</name>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="101"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="102"/>
         <source>Le jour n&apos;a pas pu être modifié : %1</source>
         <translation>The day could not be changed: %1</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="110"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="111"/>
         <source>Plan de la semaine</source>
         <translation>Week plan</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="111"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="112"/>
         <source>Ce que tu peux dépenser chaque jour pour finir la semaine à %1 · 1 point = 1 % du quota de la semaine</source>
         <translation>What you can spend each day to end the week at %1 · 1 point = 1% of the week&apos;s quota</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="112"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="113"/>
         <source>Chaque jour reçoit une part de ce qu&apos;il reste, selon tes heures habituelles. Jours passés : ce que tu as consommé contre le plan. Aujourd&apos;hui : dépensé, sur ce qui était prévu ce matin. Jours suivants : leur budget et le niveau du compteur en fin de journée si tu le respectes. Les jours où tu travailles d&apos;habitude reçoivent plus. Le plan s&apos;adapte : si tu dépenses plus aujourd&apos;hui, les jours suivants baissent (« 9,0 → 8,0 »), et inversement.</source>
         <translation>Each day gets a share of what is left, based on your usual hours. Past days: what you used against the plan. Today: spent, out of what was planned this morning. Following days: their budget and the meter level at the end of the day if you stick to it. Days when you usually work get more. The plan adapts: if you spend more today, the following days go down (&quot;9.0 → 8.0&quot;), and the other way round.</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="219"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="220"/>
         <source>%1&#xa0;pts</source>
         <translation>%1 pts</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="223"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="224"/>
         <source>%1 : %2 consommés pour %3 prévus. Compteur en fin de journée : %4.</source>
         <translation>%1: %2 used out of %3 planned. Meter at the end of the day: %4.</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="226"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="227"/>
         <source>Aujourd&apos;hui : %1 dépensés sur %2 prévus ce matin. Tu peux encore dépenser %3 d&apos;ici la fin de la journée en restant sur la cible ; le compteur serait alors à %4.</source>
         <translation>Today: %1 spent out of %2 planned this morning. You can still spend %3 by the end of the day and stay on target; the meter would then be at %4.</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="228"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="229"/>
         <source>%1 : budget de %2</source>
         <translation>%1: budget of %2</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="229"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="230"/>
         <source>%1 : reset prévu ce matin-là, le compteur repart de zéro. Budget de %2</source>
         <translation>%1: reset planned that morning, the meter restarts from zero. Budget of %2</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="230"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="231"/>
         <source> (%1 prévus ce matin)</source>
         <translation> (%1 planned this morning)</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="231"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="232"/>
         <source>. À ton rythme habituel tu en dépenserais %1. En suivant le plan, le compteur serait à %2 en fin de journée.</source>
         <translation>. At your usual pace you would spend %1. Following the plan, the meter would be at %2 at the end of the day.</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="249"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="250"/>
         <source>Aujourd&apos;hui</source>
         <translation>Today</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="258"/>
-        <location filename="../qml/components/DayPlanCard.qml" line="380"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="259"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="381"/>
         <source>reset</source>
         <translation>reset</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="258"/>
-        <location filename="../qml/components/DayPlanCard.qml" line="376"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="259"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="377"/>
         <source>à fond</source>
         <translation>all out</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="265"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="266"/>
         <source>Absent</source>
         <translation>Away</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="266"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="267"/>
         <source>%1 pts</source>
         <translation>%1 pts</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="287"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="288"/>
         <source>budget %1</source>
         <translation>budget %1</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="288"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="289"/>
         <source>sur %1 prévus</source>
         <translation>of %1 planned</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="289"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="290"/>
         <source>soir ≈ %1</source>
         <translation>evening ≈ %1</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="297"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="298"/>
         <source>reste %1 pts</source>
         <translation>%1 pts left</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="309"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="310"/>
         <source>au-dessus</source>
         <translation>over</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="309"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="310"/>
         <source>en dessous</source>
         <translation>under</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="309"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="310"/>
         <source>ok</source>
         <translation>ok</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="326"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="327"/>
         <source>Jour « à fond ». Cliquer pour revenir à un jour normal.</source>
         <translation>&quot;All out&quot; day. Click to go back to a normal day.</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="327"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="328"/>
         <source>À fond : tu comptes pousser ce jour-là. Son budget grossit, celui des autres jours baisse.</source>
         <translation>All out: you plan to push on that day. Its budget grows, the other days&apos; budgets shrink.</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="337"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="338"/>
         <source>Jour « absent ». Cliquer pour revenir à un jour normal.</source>
         <translation>&quot;Away&quot; day. Click to go back to a normal day.</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="338"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="339"/>
         <source>Absent : tu ne seras pas là ce jour-là. Son budget va aux autres jours.</source>
         <translation>Away: you won&apos;t be around that day. Its budget goes to the other days.</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="351"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="352"/>
         <source>%1 prévu ce jour-là. %2
 Cliquer pour ne plus le prévoir.</source>
         <translation>%1 planned that day. %2
 Click to stop planning it.</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="355"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="356"/>
         <source>Prévoir mon %1 ce jour-là : Cadence dira ce qu&apos;il rendra.</source>
         <translation>Plan my %1 for that day: Cadence will tell you what it gives back.</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="357"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="358"/>
         <source>Prévoir mon reset ce jour-là : </source>
         <translation>Plan my reset for that day: </translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="358"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="359"/>
         <source>jusqu&apos;à +%1&#xa0;pts à consommer cette semaine.</source>
         <translation>up to +%1 pts to use this week.</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="359"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="360"/>
         <source>presque sans effet ce jour-là (pas assez à rendre, ou plus assez de temps après).</source>
         <translation>almost no effect that day (not enough to give back, or not enough time left afterwards).</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="360"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="361"/>
         <source>Avant ce jour tu peux tout dépenser jusqu&apos;à 100&#xa0;%, puis le compteur repart de zéro.</source>
         <translation>Before that day you can spend everything up to 100%, then the meter restarts from zero.</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="378"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="379"/>
         <source>absent</source>
         <translation>away</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="382"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="383"/>
         <source>Dis quand tu veux pousser, quand tu ne seras pas là, ou quel jour tu comptes utiliser ton reset : le budget des autres jours s&apos;adapte.</source>
         <translation>Tell Cadence when you want to push, when you won&apos;t be around, or which day you plan to use your reset: the budget of the other days adapts.</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="383"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="384"/>
         <source>Dis quand tu veux pousser ou quand tu ne seras pas là : le budget des autres jours s&apos;adapte.</source>
         <translation>Tell Cadence when you want to push or when you won&apos;t be around: the budget of the other days adapts.</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="404"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="405"/>
         <source>Claude t&apos;a offert un reset (« Reset for free ») ? Déclare-le : tu pourras le placer sur un jour, et Cadence dira ce qu&apos;il rapporte.</source>
         <translation>Did Claude give you a reset (&quot;Reset for free&quot;)? Declare it: you can then place it on a day, and Cadence will tell you what it gains.</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="412"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="413"/>
         <source>Déclarer un reset</source>
         <translation>Declare a reset</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="424"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="425"/>
         <source>Hebdomadaire</source>
         <translation>Weekly</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="427"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="428"/>
         <source>expire le jj/mm/aaaa</source>
         <translation>expires yyyy-mm-dd</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="429"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="430"/>
         <source>Ajouter</source>
         <translation>Add</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="437"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="438"/>
         <source>Date attendue au format jj/mm/aaaa (ou laisse vide si tu ne la connais pas).</source>
         <translation>Expected date format: yyyy-mm-dd (or leave empty if you don&apos;t know it).</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="445"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="446"/>
         <source>Annuler</source>
         <translation>Cancel</translation>
     </message>
@@ -868,37 +868,37 @@ Click to stop planning it.</translation>
         <translation>Settings</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="85"/>
+        <location filename="../qml/Main.qml" line="96"/>
         <source>Le collecteur est arrêté</source>
         <translation>The collector is stopped</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="88"/>
+        <location filename="../qml/Main.qml" line="99"/>
         <source>Dernière mesure %1%2. Les chiffres ne bougent plus tant qu&apos;il ne tourne pas.</source>
         <translation>Last measurement %1%2. The figures won&apos;t move until it runs.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="92"/>
+        <location filename="../qml/Main.qml" line="103"/>
         <source>Démarrer</source>
         <translation>Start</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="92"/>
+        <location filename="../qml/Main.qml" line="103"/>
         <source>Démarrer le collecteur</source>
         <translation>Start the collector</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="101"/>
+        <location filename="../qml/Main.qml" line="112"/>
         <source>Import de l&apos;historique en cours · %1 / %2 fichiers</source>
         <translation>Importing history · %1 / %2 files</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="102"/>
+        <location filename="../qml/Main.qml" line="113"/>
         <source>Cadence lit tes transcriptions une seule fois (souvent moins d&apos;une minute). Les prévisions et les statistiques s&apos;affineront dès la fin de l&apos;import.</source>
         <translation>Cadence reads your transcripts only once (often less than a minute). Forecasts and statistics will sharpen as soon as the import is done.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="108"/>
+        <location filename="../qml/Main.qml" line="119"/>
         <source>Un problème est survenu</source>
         <translation>Something went wrong</translation>
     </message>
@@ -1034,7 +1034,12 @@ Click to stop planning it.</translation>
 <context>
     <name>NavRail</name>
     <message>
-        <location filename="../qml/components/NavRail.qml" line="153"/>
+        <location filename="../qml/components/NavRail.qml" line="68"/>
+        <source>Quota Claude</source>
+        <translation>Claude quota</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/NavRail.qml" line="167"/>
         <source>Rafraîchir (Ctrl+R)</source>
         <translation>Refresh (Ctrl+R)</translation>
     </message>
@@ -1112,421 +1117,423 @@ Click to stop planning it.</translation>
         <translation> to </translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="97"/>
-        <location filename="../qml/pages/OverviewPage.qml" line="215"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="98"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="211"/>
         <source>Reset %1</source>
         <translation>Reset %1</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="98"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="99"/>
         <source>Le compteur repart de zéro %1.</source>
         <translation>The meter restarts from zero %1.</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="106"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="107"/>
         <source>%1 resets en réserve</source>
         <translation>%1 resets in reserve</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="106"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="107"/>
         <source>%1 reset en réserve</source>
         <translation>%1 reset in reserve</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="108"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="109"/>
         <source>%1 : %2</source>
         <translation>%1: %2</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="109"/>
-        <location filename="../qml/pages/OverviewPage.qml" line="344"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="110"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="430"/>
         <source>À déclencher dans Claude : Réglages &gt; Utilisation.</source>
         <translation>To trigger in Claude: Settings &gt; Usage.</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="117"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="118"/>
         <source>d&apos;après ton calendrier</source>
         <translation>based on your calendar</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="117"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="118"/>
         <source>détecté d&apos;après ton rythme</source>
         <translation>detected from your pace</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="118"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="119"/>
         <source>par défaut, en attendant des données</source>
         <translation>default, while waiting for data</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="118"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="119"/>
         <source>un seul régime connu</source>
         <translation>only one known regime</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="119"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="120"/>
         <source>Type de semaine %1. Les prévisions comparent cette semaine aux semaines du même type.</source>
         <translation>Week type %1. Forecasts compare this week with weeks of the same type.</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="147"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="148"/>
         <source>Pas encore de données</source>
         <translation>No data yet</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="148"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="149"/>
         <source>Le collecteur n&apos;a encore rien écrit. Lance « cld daemon » ou attends le premier cycle.</source>
         <translation>The collector has not written anything yet. Run &quot;cld daemon&quot; or wait for the first cycle.</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="149"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="150"/>
         <source>Installe Cadence (programme « cld ») pour commencer le suivi.</source>
         <translation>Install Cadence (the &quot;cld&quot; program) to start tracking.</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="154"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="155"/>
         <source>Vue d&apos;ensemble</source>
         <translation>Overview</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="154"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="155"/>
         <source>Planifier</source>
         <translation>Plan ahead</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="203"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="199"/>
         <source>utilisés cette semaine</source>
         <translation>used this week</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="209"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="205"/>
         <source>Ton compteur hebdo (tous modèles), tel que Claude l&apos;affiche : 100 % = bloqué jusqu&apos;au reset.
 Le petit trait marque où tu devrais être maintenant pour finir la semaine à %1 en suivant tes heures habituelles.</source>
         <translation>Your weekly meter (all models), as Claude shows it: 100% = blocked until the reset.
 The small tick marks where you should be now to end the week at %1 following your usual hours.</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="222"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="219"/>
         <source>mesure ancienne</source>
         <translation>old measurement</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="224"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="221"/>
         <source>La dernière mesure date de %1.</source>
         <translation>The last measurement is from %1.</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="235"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="452"/>
         <source>Fin de semaine prévue</source>
         <translation>Forecast end of week</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="237"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="454"/>
         <source>bloqué</source>
         <translation>blocked</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="239"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="456"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="476"/>
         <source>Prévision après l&apos;import de l&apos;historique</source>
         <translation>Forecast after the history import</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="239"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="456"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="476"/>
         <source>Pas encore assez de mesures</source>
         <translation>Not enough measurements yet</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="241"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="458"/>
         <source>Limite probablement atteinte %1</source>
         <translation>Limit probably reached %1</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="241"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="458"/>
         <source>Limite probablement atteinte avant le reset</source>
         <translation>Limit probably reached before the reset</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="242"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="459"/>
         <source> · à ton rythme il faudrait %1</source>
         <translation> · at your pace you would need %1</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="243"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="460"/>
         <source>Fourchette probable : %1</source>
         <translation>Likely range: %1</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="244"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="461"/>
         <source>Où ton compteur devrait être au reset si tu gardes ton rythme habituel. Cadence compare cette semaine à tes semaines passées, et tient compte du fait que tu ralentis quand le compteur est haut. La fourchette couvre 8 chances sur 10.</source>
         <translation>Where your meter should be at the reset if you keep your usual pace. Cadence compares this week with your past weeks, and accounts for you slowing down when the meter is high. The range covers 8 chances out of 10.</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="249"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="473"/>
         <source>Risque d&apos;être bloqué avant le reset</source>
         <translation>Risk of being blocked before the reset</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="252"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="477"/>
         <source>Au rythme habituel, 100 % %1</source>
         <translation>At the usual pace, 100% %1</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="253"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="478"/>
         <source>Possible si la semaine ressemble à tes semaines chargées</source>
         <translation>Possible if the week looks like your busy weeks</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="254"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="479"/>
         <source>Peu probable à ton rythme habituel</source>
         <translation>Unlikely at your usual pace</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="255"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="480"/>
         <source>Part des scénarios simulés (tirés de tes semaines passées) où le compteur touche 100 % avant le reset.</source>
         <translation>Share of simulated scenarios (drawn from your past weeks) where the meter hits 100% before the reset.</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="259"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="491"/>
         <source>À dépenser encore aujourd&apos;hui</source>
         <translation>Still to spend today</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="260"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="492"/>
         <source>%1&#xa0;pts</source>
         <translation>%1 pts</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="260"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="492"/>
         <source>%1&#xa0;pt</source>
         <translation>%1 pt</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="262"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="495"/>
         <source>%1 dépensés sur %2 prévus aujourd&apos;hui</source>
         <translation>%1 spent out of %2 planned today</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="262"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="495"/>
         <source>%1 dépensé sur %2 prévus aujourd&apos;hui</source>
         <translation>%1 spent out of %2 planned today</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="263"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="496"/>
         <source> · au plus %1 pts par jour jusqu&apos;au reset</source>
         <translation> · at most %1 pts per day until the reset</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="264"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="497"/>
         <source>1 point = 1 % de ton quota de la semaine. Le budget du jour répartit ce qui reste jusqu&apos;à la cible (%1) selon tes heures habituelles. Ce n&apos;est pas un mur : dépasser aujourd&apos;hui baisse les jours suivants, rester en dessous les monte.</source>
         <translation>1 point = 1% of your weekly quota. Today&apos;s budget spreads what is left up to the target (%1) over your usual hours. It is not a wall: going over today lowers the following days, staying under raises them.</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="285"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="371"/>
         <source>%1 : compteur non mesuré par Cadence</source>
         <translation>%1: meter not measured by Cadence</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="286"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="372"/>
         <source> (estimation ≈ %1 en fin de semaine, peu fiable)</source>
         <translation> (estimate ≈ %1 at the end of the week, not very reliable)</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="286"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="372"/>
         <source>plus de 150&#x202f;%</source>
         <translation>over 150%</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="287"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="373"/>
         <source>%1 : %2 utilisés</source>
         <translation>%1: %2 used</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="288"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="374"/>
         <source>, fin prévue ≈ %1, risque %2</source>
         <translation>, forecast end ≈ %1, risk %2</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="288"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="374"/>
         <source>%1 (bloqué)</source>
         <translation>%1 (blocked)</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="295"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="381"/>
         <source>Claude a un compteur séparé pour Fable, mais Cadence ne le reçoit pas en ce moment. Le chiffre ne compte que l&apos;usage vu sur cette machine : c&apos;est un minimum, pas une mesure. La vraie valeur est dans Claude (Réglages &gt; Utilisation) ; la page Réglages de Cadence dit pourquoi le compteur manque.</source>
         <translation>Claude has a separate meter for Fable, but Cadence is not receiving it right now. The figure only counts usage seen on this machine: it is a minimum, not a measurement. The real value is in Claude (Settings &gt; Usage); Cadence&apos;s Settings page says why the meter is missing.</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="296"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="382"/>
         <source>Compteur séparé pour Fable : Fable compte deux fois plus vite sur ce compteur que sur le compteur tous modèles.</source>
         <translation>Separate meter for Fable: Fable counts twice as fast on this meter as on the all-models meter.</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="314"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="400"/>
         <source>Reset utilisé %1 · %2 : %3 → %4</source>
         <translation>Reset used %1 · %2: %3 → %4</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="321"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="407"/>
         <source>Un reset de modèle ne rend que la part dépensée sur ce modèle : %1 rendus, le reste était déjà consommé.</source>
         <translation>A model reset only gives back the share spent on that model: %1 given back, the rest was already used.</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="322"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="408"/>
         <source>Le compteur est reparti de zéro : %1 rendus.</source>
         <translation>The meter restarted from zero: %1 given back.</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="323"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="409"/>
         <source>Le reset de la semaine ne bouge pas, et le budget des jours restants repart de la nouvelle valeur.</source>
         <translation>The week&apos;s reset does not move, and the budget of the remaining days restarts from the new value.</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="341"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="427"/>
         <source>%1 en réserve : %2</source>
         <translation>%1 in reserve: %2</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="376"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="249"/>
         <source>Tout va bien</source>
         <translation>All good</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="376"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="249"/>
         <source>À surveiller</source>
         <translation>Keep an eye on it</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="376"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="249"/>
         <source>Ralentis</source>
         <translation>Slow down</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="376"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="249"/>
         <source>Tu as de la marge</source>
         <translation>You have headroom</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="376"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="249"/>
         <source>Information</source>
         <translation>Information</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="376"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="249"/>
         <source>Conseil</source>
         <translation>Advice</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="422"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="295"/>
         <source>%1 fichiers lus sur %2 · %3 requêtes déjà comptées</source>
         <translation>%1 files read out of %2 · %3 requests already counted</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="471"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="512"/>
         <source>Ta semaine</source>
         <translation>Your week</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="473"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="514"/>
         <source>Ligne pleine : ton compteur, mesuré par Claude (sessions dans le cloud comprises). Ligne pointillée : où il devrait aller si tu gardes ton rythme habituel. Bande claire : là où la semaine finira 8 fois sur 10. Le compteur s&apos;arrête à 100 % : au-delà, Claude refuse les requêtes jusqu&apos;au reset.</source>
         <translation>Solid line: your meter, measured by Claude (cloud sessions included). Dashed line: where it should go if you keep your usual pace. Light band: where the week will end 8 times out of 10. The meter stops at 100%: beyond that, Claude refuses requests until the reset.</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="490"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="531"/>
         <source>Mesuré</source>
         <translation>Measured</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="492"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="533"/>
         <source>Prévision</source>
         <translation>Forecast</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="493"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="534"/>
         <source>Fin probable (8 chances sur 10)</source>
         <translation>Likely end (8 chances out of 10)</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="495"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="536"/>
         <source>Limite 100 %</source>
         <translation>100% limit</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="504"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="545"/>
         <source>En ce moment</source>
         <translation>Right now</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="505"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="546"/>
         <source>Sessions actives ces %1 dernières minutes</source>
         <translation>Active sessions in the last %1 minutes</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="506"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="547"/>
         <source>Qui consomme ton quota en ce moment, en points par heure du compteur hebdo. « Hors de cette machine » : usage vu par le compteur mais sans transcription ici (web, mobile, cloud, autre ordinateur).</source>
         <translation>Who is using your quota right now, in points per hour of the weekly meter. &quot;Not on this machine&quot;: usage seen by the meter but without a transcript here (web, mobile, cloud, another computer).</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="513"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="554"/>
         <source>Total vu par le compteur, toutes sources.</source>
         <translation>Total seen by the meter, all sources.</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="519"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="560"/>
         <source>Aucune session active</source>
         <translation>No active session</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="520"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="561"/>
         <source>Le collecteur est arrêté : rien n&apos;est suivi en direct.</source>
         <translation>The collector is stopped: nothing is tracked live.</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="520"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="561"/>
         <source>Rien n&apos;a consommé de quota ces dernières minutes.</source>
         <translation>Nothing has used quota in the last few minutes.</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="539"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="580"/>
         <source>Session sans titre</source>
         <translation>Untitled session</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="548"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="589"/>
         <source>%1 agents</source>
         <translation>%1 agents</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="548"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="589"/>
         <source>%1 agent</source>
         <translation>%1 agent</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="587"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="628"/>
         <source>Hors de cette machine</source>
         <translation>Not on this machine</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="601"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="642"/>
         <source>Points que le compteur a pris sans transcription sur cet ordinateur : claude.ai, mobile, sessions cloud ou une autre machine.</source>
         <translation>Points the meter took without a transcript on this computer: claude.ai, mobile, cloud sessions or another machine.</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="606"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="647"/>
         <source>Aujourd&apos;hui : %1 avec toi · %2 d&apos;agents en autonomie</source>
         <translation>Today: %1 with you · %2 of agents working on their own</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="612"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="653"/>
         <source>Heures de la journée où tu as écrit au moins un message, et heures où des agents ont travaillé sans toi.</source>
         <translation>Hours of the day when you wrote at least one message, and hours when agents worked without you.</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="647"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="688"/>
         <source>Alertes récentes</source>
         <translation>Recent alerts</translation>
     </message>
     <message>
-        <location filename="../qml/pages/OverviewPage.qml" line="648"/>
+        <location filename="../qml/pages/OverviewPage.qml" line="689"/>
         <source>Notifications envoyées ces dernières 24 h</source>
         <translation>Notifications sent in the last 24 h</translation>
     </message>
@@ -2053,301 +2060,326 @@ The small tick marks where you should be now to end the week at %1 following you
     </message>
     <message>
         <location filename="../qml/pages/SettingsPage.qml" line="182"/>
+        <source>Thème</source>
+        <translation>Theme</translation>
+    </message>
+    <message>
+        <location filename="../qml/pages/SettingsPage.qml" line="183"/>
+        <source>« Système » suit le mode clair ou sombre de l&apos;ordinateur, même quand il change pendant que Cadence est ouvert.</source>
+        <translation>&quot;System&quot; follows the computer&apos;s light or dark mode, even when it changes while Cadence is open.</translation>
+    </message>
+    <message>
+        <location filename="../qml/pages/SettingsPage.qml" line="186"/>
+        <source>Système</source>
+        <translation>System</translation>
+    </message>
+    <message>
+        <location filename="../qml/pages/SettingsPage.qml" line="186"/>
+        <source>Clair</source>
+        <translation>Light</translation>
+    </message>
+    <message>
+        <location filename="../qml/pages/SettingsPage.qml" line="186"/>
+        <source>Sombre</source>
+        <translation>Dark</translation>
+    </message>
+    <message>
+        <location filename="../qml/pages/SettingsPage.qml" line="192"/>
         <source>Fuseau horaire</source>
         <translation>Time zone</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="183"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="193"/>
         <source>Pour les jours, les heures et le début de la journée.</source>
         <translation>For days, hours and the start of the day.</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="191"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="201"/>
         <source>Resets en réserve</source>
         <translation>Resets in reserve</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="192"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="202"/>
         <source>Les resets que Claude t&apos;offre : Cadence te dit quand les utiliser</source>
         <translation>The resets Claude gives you: Cadence tells you when to use them</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="193"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="203"/>
         <source>Claude offre parfois un reset à déclencher toi-même (dans Claude : Réglages &gt; Utilisation, « Reset for free »). Un reset hebdomadaire remet tout le compteur à zéro ; un reset Fable rend seulement ce que tu as dépensé sur Fable. Claude ne dit pas à Cadence combien tu en as : déclare-les ici avec leur date d&apos;expiration. Tu peux ensuite choisir le jour où tu comptes l&apos;utiliser dans le plan de la semaine (écran Aujourd&apos;hui) : Cadence calcule ce qu&apos;il rapporte ce jour-là et adapte les budgets. Quand le compteur montre qu&apos;un reset a été utilisé, Cadence le retire tout seul.</source>
         <translation>Claude sometimes gives a reset that you trigger yourself (in Claude: Settings &gt; Usage, &quot;Reset for free&quot;). A weekly reset puts the whole meter back to zero; a Fable reset only gives back what you spent on Fable. Claude does not tell Cadence how many you have: declare them here with their expiry date. You can then choose the day you plan to use it in the week plan (Today screen): Cadence computes what it gains that day and adapts the budgets. When the meter shows a reset was used, Cadence removes it by itself.</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="198"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="208"/>
         <source>Aucun reset déclaré.</source>
         <translation>No reset declared.</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="224"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="234"/>
         <source>Utilisé %1</source>
         <translation>Used %1</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="225"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="235"/>
         <source>Expiré %1</source>
         <translation>Expired %1</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="227"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="237"/>
         <source>Expire %1</source>
         <translation>Expires %1</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="227"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="237"/>
         <source>Sans date d&apos;expiration connue</source>
         <translation>No known expiry date</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="233"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="243"/>
         <source>Prévu %1</source>
         <translation>Planned %1</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="234"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="244"/>
         <source>Disponible</source>
         <translation>Available</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="234"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="244"/>
         <source>Utilisé</source>
         <translation>Used</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="234"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="244"/>
         <source>Expiré</source>
         <translation>Expired</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="236"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="246"/>
         <source>Jour choisi dans le plan de la semaine (écran Aujourd&apos;hui).</source>
         <translation>Day chosen in the week plan (Today screen).</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="240"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="250"/>
         <source>Ne plus le prévoir ce jour-là</source>
         <translation>Stop planning it that day</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="245"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="255"/>
         <source>Je l&apos;ai utilisé</source>
         <translation>I used it</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="249"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="259"/>
         <source>Retirer de la liste</source>
         <translation>Remove from the list</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="256"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="266"/>
         <source>Déclarer un reset</source>
         <translation>Declare a reset</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="262"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="272"/>
         <source>Hebdomadaire</source>
         <translation>Weekly</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="265"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="275"/>
         <source>expire le jj/mm/aaaa</source>
         <translation>expires yyyy-mm-dd</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="268"/>
-        <location filename="../qml/pages/SettingsPage.qml" line="346"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="278"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="356"/>
         <source>Ajouter</source>
         <translation>Add</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="275"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="285"/>
         <source>Date attendue au format jj/mm/aaaa (ou laisse vide si tu ne la connais pas).</source>
         <translation>Expected date format: yyyy-mm-dd (or leave empty if you don&apos;t know it).</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="291"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="301"/>
         <source>Calendrier</source>
         <translation>Calendar</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="292"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="302"/>
         <source>Vacances et périodes chargées : la prévision n&apos;a plus à les deviner</source>
         <translation>Holidays and busy periods: the forecast no longer has to guess them</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="293"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="303"/>
         <source>Une période déclarée force le type de semaine. « Vacances » = plus de temps pour Claude, « Cours » = journées prises, « Absence » = presque aucun usage.</source>
         <translation>A declared period forces the week type. &quot;Holidays&quot; = more time for Claude, &quot;Class&quot; = days taken, &quot;Away&quot; = almost no usage.</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="298"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="308"/>
         <source>Aucune période déclarée.</source>
         <translation>No period declared.</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="319"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="329"/>
         <source>du %1 au %2</source>
         <translation>from %1 to %2</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="322"/>
-        <location filename="../qml/pages/SettingsPage.qml" line="341"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="332"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="351"/>
         <source>Vacances</source>
         <translation>Holidays</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="322"/>
-        <location filename="../qml/pages/SettingsPage.qml" line="341"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="332"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="351"/>
         <source>Cours</source>
         <translation>Class</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="322"/>
-        <location filename="../qml/pages/SettingsPage.qml" line="341"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="332"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="351"/>
         <source>Absence</source>
         <translation>Away</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="326"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="336"/>
         <source>Retirer cette période</source>
         <translation>Remove this period</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="333"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="343"/>
         <source>Ajouter une période</source>
         <translation>Add a period</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="337"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="347"/>
         <source>du jj/mm/aaaa</source>
         <translation>from yyyy-mm-dd</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="338"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="348"/>
         <source>au jj/mm/aaaa</source>
         <translation>to yyyy-mm-dd</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="344"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="354"/>
         <source>Nom (facultatif)</source>
         <translation>Name (optional)</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="351"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="361"/>
         <source>Dates attendues au format jj/mm/aaaa.</source>
         <translation>Dates expected in the format yyyy-mm-dd.</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="352"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="362"/>
         <source>La fin doit suivre le début.</source>
         <translation>The end must come after the start.</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="364"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="374"/>
         <source>Données</source>
         <translation>Data</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="365"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="375"/>
         <source>État du collecteur, des sources et de la précision des prévisions</source>
         <translation>State of the collector, the sources and forecast accuracy</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="367"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="377"/>
         <source>Revérifier</source>
         <translation>Check again</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="418"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="428"/>
         <source>Précision des prévisions</source>
         <translation>Forecast accuracy</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="421"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="431"/>
         <source>%1 mieux qu&apos;une règle de trois</source>
         <translation>%1 better than a rule of three</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="423"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="433"/>
         <source>Erreur d&apos;une simple règle de trois divisée par l&apos;erreur de la prévision, à 72 h. Au-dessus de 1, la prévision fait mieux.</source>
         <translation>Error of a simple rule of three divided by the forecast&apos;s error, at 72 h. Above 1, the forecast does better.</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="438"/>
-        <location filename="../qml/pages/SettingsPage.qml" line="438"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="448"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="448"/>
         <source>Après</source>
         <translation>After</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="438"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="448"/>
         <source>Erreur moyenne</source>
         <translation>Mean error</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="438"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="448"/>
         <source>Biais</source>
         <translation>Bias</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="438"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="448"/>
         <source>Dans la fourchette</source>
         <translation>Within range</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="438"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="448"/>
         <source>Règle de trois</source>
         <translation>Rule of three</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="438"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="448"/>
         <source>Erreur</source>
         <translation>Error</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="438"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="448"/>
         <source>Fourchette</source>
         <translation>Range</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="472"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="482"/>
         <source>« Dans la fourchette » : part des semaines dont la fin est tombée entre les deux bornes ; l&apos;objectif est 80 %.</source>
         <translation>&quot;Within range&quot;: share of weeks whose end fell between the two bounds; the goal is 80%.</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="483"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="493"/>
         <source>Base de données</source>
         <translation>Database</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="485"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="495"/>
         <source>%1 · %2 requêtes · %3 sessions</source>
         <translation>%1 · %2 requests · %3 sessions</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="486"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="496"/>
         <source> · depuis le %1</source>
         <translation> · since %1</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="489"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="499"/>
         <source>Rien ne quitte cet ordinateur : ni texte des conversations, ni identifiants.</source>
         <translation>Nothing leaves this computer: no conversation text, no credentials.</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="491"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="501"/>
         <source>Exporter (CSV)</source>
         <translation>Export (CSV)</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="494"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="504"/>
         <source>Cadence %1</source>
         <translation>Cadence %1</translation>
     </message>
     <message>
-        <location filename="../qml/pages/SettingsPage.qml" line="494"/>
+        <location filename="../qml/pages/SettingsPage.qml" line="504"/>
         <source> · démonstration</source>
         <translation> · demo</translation>
     </message>

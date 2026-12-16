@@ -27,7 +27,7 @@ Rectangle {
                 Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: 8
-                    width: 46; height: 28; radius: 14
+                    width: 52; height: 30; radius: 15
                     color: it.sel ? Theme.accentSoft : "transparent"
                     Icon { anchors.centerIn: parent; name: it.modelData.icon; size: 20; color: it.sel ? Theme.accent : Theme.text2 }
                 }

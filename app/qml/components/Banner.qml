@@ -18,7 +18,7 @@ Rectangle {
 
     Layout.fillWidth: true
     implicitHeight: lay.implicitHeight + 28
-    radius: 14
+    radius: Theme.radius
     color: Theme.toneSoft(tone, Theme.dark ? 0.11 : 0.08)
     border.width: 1
     border.color: Theme.alpha(Theme.tone(tone), Theme.dark ? 0.28 : 0.25)

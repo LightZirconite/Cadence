@@ -6,30 +6,34 @@ import Cadence
 QtObject {
     id: t
 
-    readonly property bool dark: Backend.forcedTheme === "dark" ? true
-                               : Backend.forcedTheme === "light" ? false
-                               : Qt.styleHints.colorScheme !== Qt.ColorScheme.Light
+    // --theme (screenshots) first, then the choice made in the settings, then the desktop's mode
+    readonly property string mode: Backend.forcedTheme.length > 0 ? Backend.forcedTheme : Backend.themeMode
+    readonly property bool dark: mode === "dark" ? true : mode === "light" ? false : Backend.systemDark
 
-    // ---- surfaces
-    readonly property color bg:          dark ? "#111216" : "#F3F4F7"
-    readonly property color rail:        dark ? "#0D0E11" : "#ECEEF2"
-    readonly property color surface:     dark ? "#18191E" : "#FFFFFF"
-    readonly property color surface2:    dark ? "#20222A" : "#F1F2F6"
-    readonly property color surface3:    dark ? "#292C35" : "#E6E8EE"
-    readonly property color border:      dark ? "#25272F" : "#E2E4EA"
-    readonly property color borderStrong: dark ? "#343743" : "#CFD3DB"
-    readonly property color track:       dark ? "#262933" : "#E7E9EF"
+    // ---- surfaces: deep, quiet neutrals; cards lift by a step, hairlines do the rest
+    readonly property color bg:          dark ? "#0D0E12" : "#F4F5F8"
+    readonly property color rail:        dark ? "#0A0B0E" : "#FBFBFD"
+    readonly property color surface:     dark ? "#15161C" : "#FFFFFF"
+    readonly property color surface2:    dark ? "#1C1E25" : "#F2F3F7"
+    readonly property color surface3:    dark ? "#252832" : "#E8EAF0"
+    readonly property color border:      dark ? "#22242C" : "#E5E7EC"
+    readonly property color borderStrong: dark ? "#323541" : "#D2D6DE"
+    readonly property color track:       dark ? "#23262F" : "#EBEDF2"
+    // soft drop shadow under cards (light theme only: on dark, the step in surface is enough)
+    readonly property color shadow:      dark ? "transparent" : Qt.rgba(0.07, 0.09, 0.16, 0.05)
 
     // ---- ink
-    readonly property color text:        dark ? "#ECEDF1" : "#15171C"
-    readonly property color text2:       dark ? "#A2A7B3" : "#535965"
-    readonly property color text3:       dark ? "#6D727F" : "#878D99"
+    readonly property color text:        dark ? "#EEF0F4" : "#12141A"
+    readonly property color text2:       dark ? "#A4AAB6" : "#4F5663"
+    readonly property color text3:       dark ? "#6C7281" : "#8A909C"
     readonly property color inkOnAccent:    "#FFFFFF"
 
-    // ---- accent (user's Plasma accent #315BEF; lifted on dark for contrast of thin marks)
-    readonly property color accent:      dark ? "#6187FF" : "#315BEF"
-    readonly property color accentFill:  "#315BEF"
-    readonly property color accentSoft:  dark ? Qt.rgba(0.38, 0.53, 1.0, 0.14) : Qt.rgba(0.19, 0.36, 0.94, 0.09)
+    // ---- accent (user's Plasma accent #315BEF; lifted on dark for contrast of thin marks) and a
+    // violet partner for the few gradients (brand mark, primary action, page glow)
+    readonly property color accent:      dark ? "#6E8CFF" : "#315BEF"
+    readonly property color accentFill:  "#3B63F0"
+    readonly property color accent2:     dark ? "#9B7BFF" : "#7A55E8"
+    readonly property color accentSoft:  dark ? Qt.rgba(0.43, 0.55, 1.0, 0.14) : Qt.rgba(0.19, 0.36, 0.94, 0.08)
 
     // ---- semantic tones
     readonly property color ok:          dark ? "#3DC994" : "#11916A"
@@ -79,17 +83,17 @@ QtObject {
     readonly property string fontFamily: "Inter"
     readonly property int fsDisplay: 46
     readonly property int fsHero: 30
-    readonly property int fsTitle: 22
+    readonly property int fsTitle: 26
     readonly property int fsH2: 15
     readonly property int fsBody: 13
     readonly property int fsSmall: 12
     readonly property int fsMicro: 11
 
     // ---- shape & spacing
-    readonly property int radius: 16
-    readonly property int radiusSmall: 10
+    readonly property int radius: 18
+    readonly property int radiusSmall: 11
     readonly property int gap: 16
-    readonly property int pad: 20
+    readonly property int pad: 22
 
     // ---- motion: short, eased, and nothing in screenshot mode
     readonly property int dur: Backend.animations ? 220 : 0

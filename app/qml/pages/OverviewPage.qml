@@ -86,7 +86,8 @@ Page {
     subtitle: primary ? qsTr("Semaine du %1, reset %2").arg(Fmt.range(primary.window_start, primary.window_end).replace(/\s*–\s*/, qsTr(" au "))).arg(Fmt.dateTime(primary.window_end)) : ""
     headerRight: [
         Chip {
-            visible: Backend.hasData
+            // the rail already shows it when it has room for labels
+            visible: Backend.hasData && pg.Window.width < 900
             dotColor: Theme.tone(FreshState.tone)
             text: FreshState.label
             tip: FreshState.explanation
@@ -156,306 +157,346 @@ Page {
         onPicked: (v) => pg.tab = v
     }
 
-    // ---------------------------------------------------------------- hero + advice
-    // Three plain answers, in this order: where the week lands, the risk of being blocked,
-    // what can be spent today. Everything else (ranges, pace, rates) lives in the tooltips.
-    GridLayout {
+    // ---------------------------------------------------------------- verdict
+    // One glance: the meter and what to do about it. Then three plain answers, in this order:
+    // where the week lands, the risk of being blocked, what can be spent today. Everything else
+    // (ranges, pace, rates) lives in the tooltips.
+    Card {
+        id: hero
         visible: Backend.hasData && pg.tab === "today"
-        columns: pg.wide ? 2 : 1
-        columnSpacing: Theme.gap
-        rowSpacing: Theme.gap
-        Layout.fillWidth: true
+        padding: pg.medium ? 26 : 20
+        spacing: 18
+        readonly property string tone: pg.advice.tone || "info"
+        tint: Theme.toneSoft(tone, Theme.dark ? 0.055 : 0.04)
+        border.color: Theme.alpha(Theme.tone(tone), Theme.dark ? 0.24 : 0.22)
+        readonly property bool stack: width < 600
+        readonly property real gaugeSize: Math.min(stack ? 220 : 232, width - 44)
+        readonly property var m: pg.primary
+        readonly property var f: m && m.forecast ? m.forecast : ({})
+        readonly property var pace: m && m.pace ? m.pace : ({})
+        readonly property bool fc: pg.hasForecast(m)
+        readonly property real spent: pace.today_spent_pts || 0
+        readonly property real todayLeft: pace.today_budget_pts || 0
+        readonly property real planned: pace.today_planned_pts > 0 ? pace.today_planned_pts : spent + todayLeft
 
-        Card {
-            id: hero
+        GridLayout {
+            columns: hero.stack ? 1 : 2
+            columnSpacing: 36
+            rowSpacing: 18
             Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.horizontalStretchFactor: 3
-            Layout.preferredWidth: 600
-            padding: 22
-            readonly property bool stack: width < 520
-            readonly property real gaugeSize: Math.min(stack ? 220 : 210, width - 44)
-            readonly property var m: pg.primary
-            readonly property var f: m && m.forecast ? m.forecast : ({})
-            readonly property var pace: m && m.pace ? m.pace : ({})
-            readonly property bool fc: pg.hasForecast(m)
-            readonly property real spent: pace.today_spent_pts || 0
-            readonly property real todayLeft: pace.today_budget_pts || 0
-            readonly property real planned: pace.today_planned_pts > 0 ? pace.today_planned_pts : spent + todayLeft
 
-            GridLayout {
-                columns: hero.stack ? 1 : 2
-                columnSpacing: 26
-                rowSpacing: 18
-                Layout.fillWidth: true
-
-                ColumnLayout {
-                    spacing: 4
-                    Layout.alignment: Qt.AlignHCenter | Qt.AlignTop
-                    Gauge {
-                        Layout.alignment: Qt.AlignHCenter
-                        Layout.preferredWidth: hero.gaugeSize
-                        Layout.preferredHeight: hero.gaugeSize * 0.92
-                        value: hero.m ? hero.m.used_pct_est : 0
-                        ideal: hero.pace.ideal_now_pct !== undefined ? hero.pace.ideal_now_pct : null
-                        toneColor: Theme.tone(pg.meterTone(hero.m))
-                        thickness: hero.gaugeSize * 0.075
-                        subText: qsTr("utilisés cette semaine")
-                        centerSize: hero.gaugeSize * 0.21
-                        muted: !!(hero.m && hero.m.stale)
-                        HoverHandler { id: gh }
-                        Tip {
-                            visible: gh.hovered
-                            text: qsTr("Ton compteur hebdo (tous modèles), tel que Claude l'affiche : 100 % = bloqué jusqu'au reset.\nLe petit trait marque où tu devrais être maintenant pour finir la semaine à %1 en suivant tes heures habituelles.")
-                                  .arg(Fmt.pct(hero.pace.target_pct || 97))
-                        }
-                    }
-                    Text {
-                        Layout.alignment: Qt.AlignHCenter
-                        text: hero.m ? qsTr("Reset %1").arg(Fmt.dateTime(hero.m.window_end)) : ""
-                        color: Theme.text3
-                        font.pixelSize: Theme.fsSmall
-                    }
-                    Chip {
-                        Layout.alignment: Qt.AlignHCenter
-                        visible: !!(hero.m && hero.m.stale)
-                        text: qsTr("mesure ancienne")
-                        tone: "warn"
-                        tip: qsTr("La dernière mesure date de %1.").arg(hero.m ? Fmt.dateTime(hero.m.last_sample_ts) : "")
-                    }
-                }
-
-                ColumnLayout {
-                    spacing: 16
-                    Layout.fillWidth: true
-                    Layout.alignment: Qt.AlignVCenter
-
-                    // 1. where the week lands
-                    Answer {
-                        label: qsTr("Fin de semaine prévue")
-                        value: !hero.fc ? "—"
-                             : hero.f.p50 >= 100 ? qsTr("bloqué") : "≈ " + Fmt.pct(hero.f.p50)
-                        valueColor: !hero.fc ? Theme.text : (hero.f.p50 >= 100 ? Theme.danger : (hero.f.p50 >= 90 ? Theme.warn : Theme.text))
-                        detail: !hero.fc ? (pg.importing ? qsTr("Prévision après l'import de l'historique") : qsTr("Pas encore assez de mesures"))
-                              : hero.f.p50 >= 100
-                                ? (hero.f.hit_ts_p50 ? qsTr("Limite probablement atteinte %1").arg(Fmt.dateTime(hero.f.hit_ts_p50)) : qsTr("Limite probablement atteinte avant le reset"))
-                                  + qsTr(" · à ton rythme il faudrait %1").arg(pg.demandText(hero.f.p50))
-                              : qsTr("Fourchette probable : %1").arg(pg.rangeText(hero.f))
-                        help: qsTr("Où ton compteur devrait être au reset si tu gardes ton rythme habituel. Cadence compare cette semaine à tes semaines passées, et tient compte du fait que tu ralentis quand le compteur est haut. La fourchette couvre 8 chances sur 10.")
-                    }
-                    // 2. risk of being blocked
-                    Answer {
-                        visible: hero.fc
-                        label: qsTr("Risque d'être bloqué avant le reset")
-                        value: Fmt.pct(Math.round((hero.f.p_hit || 0) * 100))
-                        valueColor: (hero.f.p_hit || 0) >= 0.5 ? Theme.danger : ((hero.f.p_hit || 0) >= 0.2 ? Theme.warn : Theme.ok)
-                        detail: (hero.f.p_hit || 0) >= 0.5 && hero.f.hit_ts_p50 ? qsTr("Au rythme habituel, 100 % %1").arg(Fmt.dateTime(hero.f.hit_ts_p50))
-                              : (hero.f.p_hit || 0) >= 0.2 ? qsTr("Possible si la semaine ressemble à tes semaines chargées")
-                              : qsTr("Peu probable à ton rythme habituel")
-                        help: qsTr("Part des scénarios simulés (tirés de tes semaines passées) où le compteur touche 100 % avant le reset.")
-                    }
-                    // 3. today's budget
-                    Answer {
-                        label: qsTr("À dépenser encore aujourd'hui")
-                        value: (hero.todayLeft >= 2 ? qsTr("%1 pts") : qsTr("%1 pt")).arg(Fmt.num(hero.todayLeft, hero.todayLeft < 10 ? 1 : 0))
-                        valueColor: hero.spent > hero.planned + 0.05 ? Theme.warn : Theme.text
-                        detail: (hero.spent >= 2 ? qsTr("%1 dépensés sur %2 prévus aujourd'hui") : qsTr("%1 dépensé sur %2 prévus aujourd'hui")).arg(Fmt.num(hero.spent, 1)).arg(Fmt.num(hero.planned, 1))
-                                + (hero.pace.max_pts_per_day > 0 ? qsTr(" · au plus %1 pts par jour jusqu'au reset").arg(Fmt.num(hero.pace.max_pts_per_day, 0)) : "")
-                        help: qsTr("1 point = 1 % de ton quota de la semaine. Le budget du jour répartit ce qui reste jusqu'à la cible (%1) selon tes heures habituelles. Ce n'est pas un mur : dépasser aujourd'hui baisse les jours suivants, rester en dessous les monte.")
+            ColumnLayout {
+                spacing: 2
+                Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
+                Gauge {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.preferredWidth: hero.gaugeSize
+                    Layout.preferredHeight: hero.gaugeSize * 0.9
+                    value: hero.m ? hero.m.used_pct_est : 0
+                    ideal: hero.pace.ideal_now_pct !== undefined ? hero.pace.ideal_now_pct : null
+                    toneColor: Theme.tone(pg.meterTone(hero.m))
+                    thickness: hero.gaugeSize * 0.07
+                    subText: qsTr("utilisés cette semaine")
+                    centerSize: hero.gaugeSize * 0.22
+                    muted: !!(hero.m && hero.m.stale)
+                    HoverHandler { id: gh }
+                    Tip {
+                        visible: gh.hovered
+                        text: qsTr("Ton compteur hebdo (tous modèles), tel que Claude l'affiche : 100 % = bloqué jusqu'au reset.\nLe petit trait marque où tu devrais être maintenant pour finir la semaine à %1 en suivant tes heures habituelles.")
                               .arg(Fmt.pct(hero.pace.target_pct || 97))
                     }
-                    // secondary meters (Fable): one quiet line each
-                    Repeater {
-                        model: pg.others
-                        delegate: RowLayout {
-                            id: om
-                            required property var modelData
-                            spacing: 8
-                            Layout.fillWidth: true
-                            FamilyDot { family: "fable" }
-                            Text {
-                                Layout.fillWidth: true
-                                wrapMode: Text.WordWrap
-                                color: Theme.text2
-                                font.pixelSize: Theme.fsSmall
-                                text: {
-                                    const m = om.modelData
-                                    const name = pg.shortName(m)
-                                    if (m.estimated)
-                                        return qsTr("%1 : compteur non mesuré par Cadence").arg(name)
-                                               + (pg.hasForecast(m) ? qsTr(" (estimation ≈ %1 en fin de semaine, peu fiable)").arg(m.forecast.p50 > 150 ? qsTr("plus de 150 %") : Fmt.pct(m.forecast.p50)) : "")
-                                    return qsTr("%1 : %2 utilisés").arg(name).arg(Fmt.pct(m.used_pct_est))
-                                           + (pg.hasForecast(m) ? qsTr(", fin prévue ≈ %1, risque %2").arg(m.forecast.p50 >= 100 ? qsTr("%1 (bloqué)").arg(Fmt.pct(100)) : Fmt.pct(m.forecast.p50)).arg(Fmt.pct(Math.round(m.forecast.p_hit * 100))) : "")
-                                }
-                            }
-                            HoverHandler { id: omh }
-                            Tip {
-                                visible: omh.hovered
-                                text: om.modelData.estimated
-                                      ? qsTr("Claude a un compteur séparé pour Fable, mais Cadence ne le reçoit pas en ce moment. Le chiffre ne compte que l'usage vu sur cette machine : c'est un minimum, pas une mesure. La vraie valeur est dans Claude (Réglages > Utilisation) ; la page Réglages de Cadence dit pourquoi le compteur manque.")
-                                      : qsTr("Compteur séparé pour Fable : Fable compte deux fois plus vite sur ce compteur que sur le compteur tous modèles.")
-                            }
+                }
+                Text {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: hero.m ? qsTr("Reset %1").arg(Fmt.dateTime(hero.m.window_end)) : ""
+                    color: Theme.text3
+                    font.pixelSize: Theme.fsSmall
+                }
+                Chip {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.topMargin: 6
+                    visible: !!(hero.m && hero.m.stale)
+                    text: qsTr("mesure ancienne")
+                    tone: "warn"
+                    tip: qsTr("La dernière mesure date de %1.").arg(hero.m ? Fmt.dateTime(hero.m.last_sample_ts) : "")
+                }
+            }
+
+            // the verdict: a tone, one sentence, what to do
+            ColumnLayout {
+                spacing: 12
+                Layout.fillWidth: true
+                Layout.alignment: Qt.AlignVCenter
+
+                Rectangle {
+                    implicitHeight: 28
+                    implicitWidth: toneRow.implicitWidth + 22
+                    radius: 14
+                    color: Theme.toneSoft(hero.tone, Theme.dark ? 0.16 : 0.12)
+                    Row {
+                        id: toneRow
+                        anchors.centerIn: parent
+                        spacing: 7
+                        Icon {
+                            anchors.verticalCenter: parent.verticalCenter
+                            size: 15
+                            stroke: 2
+                            color: Theme.tone(hero.tone)
+                            name: ({ ok: "checkCircle", warn: "alert", danger: "alert", opportunity: "trendUp" })[pg.advice.tone] || "info"
+                        }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: (({ ok: qsTr("Tout va bien"), warn: qsTr("À surveiller"), danger: qsTr("Ralentis"), opportunity: qsTr("Tu as de la marge"), info: qsTr("Information") })[pg.advice.tone] || qsTr("Conseil"))
+                                  + (pg.adviceOther ? " · " + pg.shortName(pg.adviceOther) : "")
+                            color: Theme.tone(hero.tone)
+                            font.pixelSize: Theme.fsMicro + 0.5
+                            font.weight: Font.Bold
+                            font.capitalization: Font.AllUppercase
+                            font.letterSpacing: 0.7
                         }
                     }
-                    // limit resets used this week: the meter restarted, the week's usage did not
-                    Repeater {
-                        model: pg.usedResets
-                        delegate: RowLayout {
-                            id: ur
-                            required property var modelData
-                            spacing: 8
+                }
+                Text {
+                    text: pg.advice.title || ""
+                    color: Theme.text
+                    font.pixelSize: hero.stack ? 24 : 30
+                    font.weight: Font.Bold
+                    font.letterSpacing: -0.8
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
+                    lineHeight: 1.05
+                }
+                Text {
+                    visible: text.length > 0
+                    text: pg.advice.body || ""
+                    color: Theme.text2
+                    font.pixelSize: Theme.fsBody + 1.5
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
+                    lineHeight: 1.25
+                }
+                    // import progress (first run)
+                    ColumnLayout {
+                        visible: pg.importing
+                        spacing: 6
+                        Layout.fillWidth: true
+                        readonly property var imp: pg.collector.initial_import || ({})
+                        Rectangle {
                             Layout.fillWidth: true
-                            Icon { name: "refresh"; size: 13; stroke: 1.8; color: Theme.text3 }
-                            Text {
-                                Layout.fillWidth: true
-                                wrapMode: Text.WordWrap
-                                color: Theme.text2
-                                font.pixelSize: Theme.fsSmall
-                                text: qsTr("Reset utilisé %1 · %2 : %3 → %4").arg(Fmt.dateTime(ur.modelData.ts)).arg(ur.modelData.meter)
-                                      .arg(Fmt.pct(ur.modelData.from)).arg(Fmt.pct(ur.modelData.to))
-                            }
-                            HoverHandler { id: urh }
-                            Tip {
-                                visible: urh.hovered
-                                text: (ur.modelData.scoped
-                                       ? qsTr("Un reset de modèle ne rend que la part dépensée sur ce modèle : %1 rendus, le reste était déjà consommé.").arg(Fmt.pts(ur.modelData.back))
-                                       : qsTr("Le compteur est reparti de zéro : %1 rendus.").arg(Fmt.pts(ur.modelData.back)))
-                                      + "\n" + qsTr("Le reset de la semaine ne bouge pas, et le budget des jours restants repart de la nouvelle valeur.")
+                            height: 8; radius: 4
+                            color: Theme.alpha(Theme.info, 0.16)
+                            Rectangle {
+                                height: parent.height; radius: 4
+                                width: parent.width * (parent.parent.imp.files_total > 0 ? parent.parent.imp.files_done / parent.parent.imp.files_total : 0)
+                                color: Theme.info
                             }
                         }
-                    }
-                    // limit resets held with nothing to do yet (a pressing one is in the advice)
-                    Repeater {
-                        model: pg.heldGroups.filter(g => g.action === "hold")
-                        delegate: RowLayout {
-                            id: hg
-                            required property var modelData
-                            spacing: 8
+                        Text {
+                            text: qsTr("%1 fichiers lus sur %2 · %3 requêtes déjà comptées").arg(Fmt.num(parent.imp.files_done))
+                                  .arg(Fmt.num(parent.imp.files_total)).arg(Fmt.num(pg.collector.events_total))
+                            color: Theme.text3
+                            font.pixelSize: Theme.fsSmall
                             Layout.fillWidth: true
-                            Icon { name: "refresh"; size: 13; stroke: 1.8; color: Theme.text3 }
-                            Text {
-                                Layout.fillWidth: true
-                                wrapMode: Text.WordWrap
-                                color: Theme.text2
-                                font.pixelSize: Theme.fsSmall
-                                text: qsTr("%1 en réserve : %2").arg(hg.modelData.label + (hg.modelData.count > 1 ? " ×" + hg.modelData.count : "")).arg(hg.modelData.summary)
+                            wrapMode: Text.WordWrap
+                        }
+                    }
+                Flow {
+                    visible: (pg.advice.actions || []).some(a => a && a.length > 0)
+                    Layout.fillWidth: true
+                    Layout.topMargin: 2
+                    spacing: 8
+                    Repeater {
+                        model: (pg.advice.actions || []).filter(a => a && a.length > 0).slice(0, 3)
+                        delegate: Rectangle {
+                            id: act
+                            required property var modelData
+                            implicitHeight: actText.implicitHeight + 16
+                            implicitWidth: Math.min(actText.implicitWidth + 44, parent.width)
+                            radius: 12
+                            color: Theme.dark ? Theme.alpha(Theme.surface2, 0.85) : Theme.surface
+                            border.width: 1
+                            border.color: Theme.border
+                            Icon {
+                                x: 12
+                                anchors.verticalCenter: parent.verticalCenter
+                                name: "chevronRight"; size: 15; stroke: 2
+                                color: Theme.tone(hero.tone)
                             }
-                            HoverHandler { id: hgh }
-                            Tip { visible: hgh.hovered; text: hg.modelData.advice + "\n\n" + qsTr("À déclencher dans Claude : Réglages > Utilisation.") }
+                            Text {
+                                id: actText
+                                x: 32
+                                width: act.width - 44
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: act.modelData
+                                color: Theme.text
+                                font.pixelSize: Theme.fsBody
+                                font.weight: Font.Medium
+                                wrapMode: Text.WordWrap
+                            }
                         }
                     }
                 }
             }
         }
 
-        // advice
-        Card {
-            id: adviceCard
+        // the other meters (Fable) and the limit resets, one quiet line each
+        Rectangle {
+            visible: secondary.visibleChildren.length > 0
             Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.horizontalStretchFactor: 2
-            Layout.preferredWidth: 400
-            padding: 22
-            tint: Theme.toneSoft(pg.advice.tone || "info", Theme.dark ? 0.07 : 0.05)
-            border.color: Theme.alpha(Theme.tone(pg.advice.tone || "info"), Theme.dark ? 0.30 : 0.28)
-
-            RowLayout {
-                spacing: 12
-                Layout.fillWidth: true
-                Rectangle {
-                    width: 38; height: 38; radius: 12
-                    color: Theme.toneSoft(pg.advice.tone || "info", 0.18)
-                    Icon {
-                        anchors.centerIn: parent
-                        size: 20
-                        color: Theme.tone(pg.advice.tone || "info")
-                        name: ({ ok: "checkCircle", warn: "alert", danger: "alert", opportunity: "trendUp" })[pg.advice.tone] || "info"
-                    }
-                }
-                Text {
-                    text: (({ ok: qsTr("Tout va bien"), warn: qsTr("À surveiller"), danger: qsTr("Ralentis"), opportunity: qsTr("Tu as de la marge"), info: qsTr("Information") })[pg.advice.tone] || qsTr("Conseil"))
-                          + (pg.adviceOther ? " · " + pg.shortName(pg.adviceOther) : "")
-                    color: Theme.tone(pg.advice.tone || "info")
-                    font.pixelSize: Theme.fsSmall
-                    font.weight: Font.DemiBold
-                    font.capitalization: Font.AllUppercase
-                    font.letterSpacing: 0.6
-                    Layout.fillWidth: true
-                }
-            }
-            Text {
-                text: pg.advice.title || ""
-                color: Theme.text
-                font.pixelSize: 21
-                font.weight: Font.DemiBold
-                font.letterSpacing: -0.3
-                wrapMode: Text.WordWrap
-                Layout.fillWidth: true
-                lineHeight: 1.1
-            }
-            Text {
-                visible: text.length > 0
-                text: pg.advice.body || ""
-                color: Theme.text2
-                font.pixelSize: Theme.fsBody + 1
-                wrapMode: Text.WordWrap
-                Layout.fillWidth: true
-                lineHeight: 1.2
-            }
-            // import progress (first run)
-            ColumnLayout {
-                visible: pg.importing
-                spacing: 6
-                Layout.fillWidth: true
-                readonly property var imp: pg.collector.initial_import || ({})
-                Rectangle {
-                    Layout.fillWidth: true
-                    height: 8; radius: 4
-                    color: Theme.alpha(Theme.info, 0.16)
-                    Rectangle {
-                        height: parent.height; radius: 4
-                        width: parent.width * (parent.parent.imp.files_total > 0 ? parent.parent.imp.files_done / parent.parent.imp.files_total : 0)
-                        color: Theme.info
-                    }
-                }
-                Text {
-                    text: qsTr("%1 fichiers lus sur %2 · %3 requêtes déjà comptées").arg(Fmt.num(parent.imp.files_done))
-                          .arg(Fmt.num(parent.imp.files_total)).arg(Fmt.num(pg.collector.events_total))
-                    color: Theme.text3
-                    font.pixelSize: Theme.fsSmall
-                    Layout.fillWidth: true
-                    wrapMode: Text.WordWrap
-                }
-            }
+            height: 1
+            color: Theme.border
+        }
+        ColumnLayout {
+            id: secondary
+            spacing: 8
+            Layout.fillWidth: true
+            // secondary meters (Fable): one quiet line each
             Repeater {
-                model: (pg.advice.actions || []).filter(a => a && a.length > 0).slice(0, 3)
-                delegate: Rectangle {
+                model: pg.others
+                delegate: RowLayout {
+                    id: om
                     required property var modelData
-                    required property int index
+                    spacing: 8
                     Layout.fillWidth: true
-                    implicitHeight: actText.implicitHeight + 18
-                    radius: 10
-                    color: Theme.dark ? Theme.alpha(Theme.surface2, 0.9) : Theme.alpha(Theme.surface, 0.9)
-                    border.width: 1
-                    border.color: Theme.border
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 12
-                        anchors.rightMargin: 12
-                        spacing: 10
-                        Icon { name: "chevronRight"; size: 15; color: Theme.tone(pg.advice.tone || "info") }
-                        Text {
-                            id: actText
-                            text: parent.parent.modelData
-                            color: Theme.text
-                            font.pixelSize: Theme.fsBody
-                            wrapMode: Text.WordWrap
-                            Layout.fillWidth: true
+                    FamilyDot { family: "fable" }
+                    Text {
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        color: Theme.text2
+                        font.pixelSize: Theme.fsSmall
+                        text: {
+                            const m = om.modelData
+                            const name = pg.shortName(m)
+                            if (m.estimated)
+                                return qsTr("%1 : compteur non mesuré par Cadence").arg(name)
+                                       + (pg.hasForecast(m) ? qsTr(" (estimation ≈ %1 en fin de semaine, peu fiable)").arg(m.forecast.p50 > 150 ? qsTr("plus de 150 %") : Fmt.pct(m.forecast.p50)) : "")
+                            return qsTr("%1 : %2 utilisés").arg(name).arg(Fmt.pct(m.used_pct_est))
+                                   + (pg.hasForecast(m) ? qsTr(", fin prévue ≈ %1, risque %2").arg(m.forecast.p50 >= 100 ? qsTr("%1 (bloqué)").arg(Fmt.pct(100)) : Fmt.pct(m.forecast.p50)).arg(Fmt.pct(Math.round(m.forecast.p_hit * 100))) : "")
                         }
                     }
+                    HoverHandler { id: omh }
+                    Tip {
+                        visible: omh.hovered
+                        text: om.modelData.estimated
+                              ? qsTr("Claude a un compteur séparé pour Fable, mais Cadence ne le reçoit pas en ce moment. Le chiffre ne compte que l'usage vu sur cette machine : c'est un minimum, pas une mesure. La vraie valeur est dans Claude (Réglages > Utilisation) ; la page Réglages de Cadence dit pourquoi le compteur manque.")
+                              : qsTr("Compteur séparé pour Fable : Fable compte deux fois plus vite sur ce compteur que sur le compteur tous modèles.")
+                    }
                 }
             }
-            Item { Layout.fillHeight: true }
+            // limit resets used this week: the meter restarted, the week's usage did not
+            Repeater {
+                model: pg.usedResets
+                delegate: RowLayout {
+                    id: ur
+                    required property var modelData
+                    spacing: 8
+                    Layout.fillWidth: true
+                    Icon { name: "refresh"; size: 13; stroke: 1.8; color: Theme.text3 }
+                    Text {
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        color: Theme.text2
+                        font.pixelSize: Theme.fsSmall
+                        text: qsTr("Reset utilisé %1 · %2 : %3 → %4").arg(Fmt.dateTime(ur.modelData.ts)).arg(ur.modelData.meter)
+                              .arg(Fmt.pct(ur.modelData.from)).arg(Fmt.pct(ur.modelData.to))
+                    }
+                    HoverHandler { id: urh }
+                    Tip {
+                        visible: urh.hovered
+                        text: (ur.modelData.scoped
+                               ? qsTr("Un reset de modèle ne rend que la part dépensée sur ce modèle : %1 rendus, le reste était déjà consommé.").arg(Fmt.pts(ur.modelData.back))
+                               : qsTr("Le compteur est reparti de zéro : %1 rendus.").arg(Fmt.pts(ur.modelData.back)))
+                              + "\n" + qsTr("Le reset de la semaine ne bouge pas, et le budget des jours restants repart de la nouvelle valeur.")
+                    }
+                }
+            }
+            // limit resets held with nothing to do yet (a pressing one is in the advice)
+            Repeater {
+                model: pg.heldGroups.filter(g => g.action === "hold")
+                delegate: RowLayout {
+                    id: hg
+                    required property var modelData
+                    spacing: 8
+                    Layout.fillWidth: true
+                    Icon { name: "refresh"; size: 13; stroke: 1.8; color: Theme.text3 }
+                    Text {
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        color: Theme.text2
+                        font.pixelSize: Theme.fsSmall
+                        text: qsTr("%1 en réserve : %2").arg(hg.modelData.label + (hg.modelData.count > 1 ? " ×" + hg.modelData.count : "")).arg(hg.modelData.summary)
+                    }
+                    HoverHandler { id: hgh }
+                    Tip { visible: hgh.hovered; text: hg.modelData.advice + "\n\n" + qsTr("À déclencher dans Claude : Réglages > Utilisation.") }
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- three answers
+    GridLayout {
+        visible: Backend.hasData && pg.tab === "today"
+        columns: pg.medium ? 3 : 1
+        columnSpacing: Theme.gap
+        rowSpacing: Theme.gap
+        Layout.fillWidth: true
+
+        // 1. where the week lands
+        Card {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.preferredWidth: 100
+            Answer {
+                icon: "calendar"
+                tone: !hero.fc ? "info" : (hero.f.p50 >= 100 ? "danger" : (hero.f.p50 >= 90 ? "warn" : "ok"))
+                label: qsTr("Fin de semaine prévue")
+                value: !hero.fc ? "—"
+                     : hero.f.p50 >= 100 ? qsTr("bloqué") : "≈ " + Fmt.pct(hero.f.p50)
+                valueColor: !hero.fc ? Theme.text : (hero.f.p50 >= 100 ? Theme.danger : (hero.f.p50 >= 90 ? Theme.warn : Theme.text))
+                detail: !hero.fc ? (pg.importing ? qsTr("Prévision après l'import de l'historique") : qsTr("Pas encore assez de mesures"))
+                      : hero.f.p50 >= 100
+                        ? (hero.f.hit_ts_p50 ? qsTr("Limite probablement atteinte %1").arg(Fmt.dateTime(hero.f.hit_ts_p50)) : qsTr("Limite probablement atteinte avant le reset"))
+                          + qsTr(" · à ton rythme il faudrait %1").arg(pg.demandText(hero.f.p50))
+                      : qsTr("Fourchette probable : %1").arg(pg.rangeText(hero.f))
+                help: qsTr("Où ton compteur devrait être au reset si tu gardes ton rythme habituel. Cadence compare cette semaine à tes semaines passées, et tient compte du fait que tu ralentis quand le compteur est haut. La fourchette couvre 8 chances sur 10.")
+            }
+        }
+        // 2. risk of being blocked
+        Card {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.preferredWidth: 100
+            Answer {
+                readonly property real p: hero.f.p_hit || 0
+                icon: "alert"
+                tone: !hero.fc ? "info" : (p >= 0.5 ? "danger" : (p >= 0.2 ? "warn" : "ok"))
+                label: qsTr("Risque d'être bloqué avant le reset")
+                value: hero.fc ? Fmt.pct(Math.round(p * 100)) : "—"
+                valueColor: !hero.fc ? Theme.text : (p >= 0.5 ? Theme.danger : (p >= 0.2 ? Theme.warn : Theme.ok))
+                detail: !hero.fc ? (pg.importing ? qsTr("Prévision après l'import de l'historique") : qsTr("Pas encore assez de mesures"))
+                      : p >= 0.5 && hero.f.hit_ts_p50 ? qsTr("Au rythme habituel, 100 % %1").arg(Fmt.dateTime(hero.f.hit_ts_p50))
+                      : p >= 0.2 ? qsTr("Possible si la semaine ressemble à tes semaines chargées")
+                      : qsTr("Peu probable à ton rythme habituel")
+                help: qsTr("Part des scénarios simulés (tirés de tes semaines passées) où le compteur touche 100 % avant le reset.")
+            }
+        }
+        // 3. today's budget
+        Card {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.preferredWidth: 100
+            Answer {
+                icon: "bolt"
+                tone: hero.spent > hero.planned + 0.05 ? "warn" : "info"
+                label: qsTr("À dépenser encore aujourd'hui")
+                value: (hero.todayLeft >= 2 ? qsTr("%1 pts") : qsTr("%1 pt")).arg(Fmt.num(hero.todayLeft, hero.todayLeft < 10 ? 1 : 0))
+                valueColor: hero.spent > hero.planned + 0.05 ? Theme.warn : Theme.text
+                progress: hero.planned > 0 ? Math.min(1, hero.spent / hero.planned) : null
+                detail: (hero.spent >= 2 ? qsTr("%1 dépensés sur %2 prévus aujourd'hui") : qsTr("%1 dépensé sur %2 prévus aujourd'hui")).arg(Fmt.num(hero.spent, 1)).arg(Fmt.num(hero.planned, 1))
+                        + (hero.pace.max_pts_per_day > 0 ? qsTr(" · au plus %1 pts par jour jusqu'au reset").arg(Fmt.num(hero.pace.max_pts_per_day, 0)) : "")
+                help: qsTr("1 point = 1 % de ton quota de la semaine. Le budget du jour répartit ce qui reste jusqu'à la cible (%1) selon tes heures habituelles. Ce n'est pas un mur : dépasser aujourd'hui baisse les jours suivants, rester en dessous les monte.")
+                      .arg(Fmt.pct(hero.pace.target_pct || 97))
+            }
         }
     }
 

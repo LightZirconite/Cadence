@@ -25,13 +25,20 @@ Card {
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: 7
-        Icon { visible: tile.icon.length > 0; name: tile.icon; size: 16; color: Theme.text3 }
+        Layout.bottomMargin: 4
+        spacing: 9
+        Rectangle {
+            visible: tile.icon.length > 0
+            implicitWidth: 28; implicitHeight: 28
+            radius: 9
+            color: Theme.accentSoft
+            Icon { anchors.centerIn: parent; name: tile.icon; size: 15; stroke: 2; color: Theme.accent }
+        }
         Text {
             text: tile.label
             color: Theme.text2
-            font.pixelSize: Theme.fsSmall
-            font.weight: Font.Medium
+            font.pixelSize: Theme.fsSmall + 0.5
+            font.weight: Font.DemiBold
             elide: Text.ElideRight
             Layout.fillWidth: true
         }
@@ -45,8 +52,8 @@ Card {
             text: tile.value
             color: tile.valueColor
             font.pixelSize: Theme.fsHero
-            font.weight: Font.DemiBold
-            font.letterSpacing: -0.6
+            font.weight: Font.Bold
+            font.letterSpacing: -0.8
         }
         Text {
             visible: tile.unit.length > 0
@@ -60,7 +67,7 @@ Card {
         visible: tile.progress !== null && !tile.loading
         Layout.fillWidth: true
         height: 6; radius: 3
-        color: Theme.surface2
+        color: Theme.track
         Rectangle {
             height: parent.height; radius: 3
             width: Math.max(tile.progress > 0 ? 6 : 0, parent.width * Math.min(1, Math.max(0, tile.progress || 0)))

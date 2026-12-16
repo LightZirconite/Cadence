@@ -10,11 +10,11 @@ Rectangle {
     property bool compact: false
     signal picked(var value)
 
-    implicitHeight: compact ? 30 : 34
-    implicitWidth: row.implicitWidth + 6
-    radius: 10
-    color: Theme.surface2
-    border.width: 1
+    implicitHeight: compact ? 30 : 38
+    implicitWidth: row.implicitWidth + 8
+    radius: compact ? 10 : 13
+    color: Theme.dark ? Theme.surface : Theme.surface3
+    border.width: Theme.dark ? 1 : 0
     border.color: Theme.border
 
     Row {
@@ -26,12 +26,12 @@ Rectangle {
             delegate: Rectangle {
                 required property var modelData
                 readonly property bool sel: modelData.value === seg.current
-                height: seg.height - 6
-                width: lbl.implicitWidth + (seg.compact ? 18 : 24)
-                radius: 8
-                color: sel ? (Theme.dark ? Theme.surface3 : Theme.surface) : (ma.containsMouse ? Theme.alpha(Theme.surface3, 0.5) : "transparent")
-                border.width: sel && !Theme.dark ? 1 : 0
-                border.color: Theme.border
+                height: seg.height - 8
+                width: lbl.implicitWidth + (seg.compact ? 18 : 28)
+                radius: seg.compact ? 7 : 10
+                color: sel ? (Theme.dark ? Theme.surface3 : Theme.surface) : (ma.containsMouse ? Theme.alpha(Theme.dark ? Theme.surface3 : Theme.surface, 0.5) : "transparent")
+                border.width: 0
+                Behavior on color { ColorAnimation { duration: Theme.durFast } }
                 Text {
                     id: lbl
                     anchors.centerIn: parent

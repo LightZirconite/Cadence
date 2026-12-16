@@ -16,9 +16,9 @@ Rectangle {
                               : kind === "ghost" ? Theme.text2 : Theme.text
     implicitHeight: compact ? 30 : 36
     implicitWidth: row.implicitWidth + (text.length ? (compact ? 22 : 28) : (compact ? 14 : 18))
-    radius: compact ? 8 : 10
+    radius: compact ? 9 : 11
     opacity: enabled ? 1 : 0.45
-    color: kind === "primary" ? (area.pressed ? Qt.darker(Theme.accentFill, 1.15) : area.containsMouse ? Qt.lighter(Theme.accentFill, 1.08) : Theme.accentFill)
+    color: kind === "primary" ? (area.pressed ? Qt.darker(Theme.accentFill, 1.15) : area.containsMouse ? Qt.lighter(Theme.accentFill, 1.1) : Theme.accentFill)
          : kind === "ghost" ? (area.containsMouse ? Theme.surface2 : "transparent")
          : (area.pressed ? Theme.surface3 : area.containsMouse ? Theme.surface3 : Theme.surface2)
     border.width: kind === "secondary" || kind === "danger" ? 1 : 0

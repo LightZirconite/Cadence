@@ -12,7 +12,7 @@ Flickable {
     property alias headerRight: hdrRight.data
     default property alias content: col.data
     readonly property real avail: width - 2 * margin
-    readonly property real margin: width < 620 ? 16 : (width < 900 ? 22 : 32)
+    readonly property real margin: width < 620 ? 16 : (width < 900 ? 24 : 36)
     readonly property bool wide: avail >= 860
     readonly property bool medium: avail >= 600
     readonly property real colWidth: Math.min(1160, avail)
@@ -23,7 +23,7 @@ Flickable {
     clip: true
     T.ScrollBar.vertical: T.ScrollBar {
         policy: page.contentHeight > page.height ? T.ScrollBar.AsNeeded : T.ScrollBar.AlwaysOff
-        contentItem: Rectangle { implicitWidth: 6; radius: 3; color: Theme.alpha(Theme.text3, 0.5) }
+        contentItem: Rectangle { implicitWidth: 6; radius: 3; color: Theme.alpha(Theme.text3, 0.4) }
     }
 
     ColumnLayout {
@@ -46,15 +46,15 @@ Flickable {
                 Text {
                     text: page.title
                     color: Theme.text
-                    font.pixelSize: Theme.fsTitle
-                    font.weight: Font.DemiBold
-                    font.letterSpacing: -0.3
+                    font.pixelSize: page.width < 620 ? Theme.fsTitle - 3 : Theme.fsTitle
+                    font.weight: Font.Bold
+                    font.letterSpacing: -0.7
                 }
                 Text {
                     visible: page.subtitle.length > 0
                     text: page.subtitle
                     color: Theme.text3
-                    font.pixelSize: Theme.fsBody
+                    font.pixelSize: Theme.fsBody + 0.5
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                 }

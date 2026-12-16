@@ -12,6 +12,7 @@ Item {
     property var p90: null
     property var ideal: null
     property color toneColor: Theme.accent
+    property color trackColor: Theme.track
     property real thickness: 16
     property string centerText: Fmt.pct(value)
     property string subText: ""
@@ -41,7 +42,7 @@ Item {
         preferredRendererType: Shape.CurveRenderer
         // track
         ShapePath {
-            strokeColor: Theme.track
+            strokeColor: g.trackColor
             strokeWidth: g.thickness
             fillColor: "transparent"
             capStyle: ShapePath.RoundCap
@@ -57,6 +58,18 @@ Item {
                 centerX: g.cx; centerY: g.cy; radiusX: g.rBand; radiusY: g.rBand
                 startAngle: g.hasForecast ? g.ang(g.p10) : 135
                 sweepAngle: g.hasForecast ? Math.max(0.5, g.ang(g.p90) - g.ang(g.p10)) : 0
+            }
+        }
+        // soft halo under the used part (large gauges only)
+        ShapePath {
+            strokeColor: g.shown > 0.2 && g.thickness >= 10 && !g.muted ? Theme.alpha(g.toneColor, Theme.dark ? 0.16 : 0.12) : "transparent"
+            strokeWidth: g.thickness * 1.9
+            fillColor: "transparent"
+            capStyle: ShapePath.RoundCap
+            PathAngleArc {
+                centerX: g.cx; centerY: g.cy; radiusX: g.r; radiusY: g.r
+                startAngle: 135
+                sweepAngle: Math.max(0.01, 270 * Math.max(0, Math.min(100, g.shown)) / 100)
             }
         }
         // used
@@ -123,8 +136,8 @@ Item {
             text: g.centerText
             color: Theme.text
             font.pixelSize: g.centerSize
-            font.weight: Font.DemiBold
-            font.letterSpacing: -g.centerSize * 0.025
+            font.weight: Font.Bold
+            font.letterSpacing: -g.centerSize * 0.035
             horizontalAlignment: Text.AlignHCenter
         }
         Text {
