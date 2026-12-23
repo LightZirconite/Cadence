@@ -97,6 +97,9 @@ pub fn ingest(core: &Core, plan: &IngestPlan, progress: &mut dyn FnMut(u64, u64)
         Ok((_, n)) => rep.cli_cache = n,
         Err(e) => err("claude.json", e),
     }
+    if let Err(e) = note_plan(core, util::now()) {
+        err("plan", e);
+    }
     let org = core.org();
     if let Some(paths) = &plan.transcripts {
         let first = !initial_import_done(conn);
@@ -151,6 +154,31 @@ pub fn current_plan(core: &Core) -> String {
         .and_then(sources::plan_from_tier)
         .map(|s| s.to_string())
         .unwrap_or_default()
+}
+
+/// Remember the plan, and log an `event` of kind `plan_change` when it is no longer the same:
+/// changing subscription restarts the meter, and that fall is not a limit reset. The first plan
+/// seen is not a change.
+pub fn note_plan(core: &Core, now: i64) -> Result<()> {
+    let plan = current_plan(core);
+    let seen = db::kv_get(&core.conn, "account.plan_seen").unwrap_or_default();
+    if plan.is_empty() || plan == seen {
+        return Ok(());
+    }
+    if !seen.is_empty() {
+        let data = serde_json::json!({ "from": seen, "to": plan });
+        core.conn.execute(
+            "INSERT OR IGNORE INTO event(ts, kind, data, ukey) VALUES(?1, 'plan_change', ?2, ?3)",
+            params![now, data.to_string(), format!("plan_change:{now}")],
+        )?;
+    }
+    db::kv_set(&core.conn, "account.plan_seen", &plan)
+}
+
+fn plan_changes(conn: &Connection, from: i64) -> Result<Vec<i64>> {
+    let mut st = conn.prepare("SELECT ts FROM event WHERE kind = 'plan_change' AND ts >= ?1 ORDER BY ts")?;
+    let v = st.query_map([from], |r| r.get(0))?.collect::<std::result::Result<_, _>>()?;
+    Ok(v)
 }
 
 fn org_filter(org: &Option<String>) -> (&'static str, String) {
@@ -332,7 +360,8 @@ pub fn grant_inputs(core: &Core, now: i64) -> Result<Vec<ResetGrant>> {
 /// yet: each is logged once as an event, and the matching declared grant is marked used. A
 /// reset of the all-models meter back to zero spends a weekly grant; one that gave back a share
 /// only, or a reset of a scoped meter alone, spends the grant of that family. A scoped meter
-/// that fell together with its parent is the same reset, counted once. Returns how many were new.
+/// that fell together with its parent is the same reset, counted once. A change of subscription
+/// spends nothing, and gives back a grant it was first taken for. Returns how many were new.
 pub fn record_limit_resets(conn: &Connection, out: &EngineOutput) -> Result<usize> {
     const SAME_S: i64 = 2 * 3600;
     let fam_of = |key: &str| key.strip_prefix("weekly_scoped:").map(|f| f.to_string());
@@ -343,7 +372,9 @@ pub fn record_limit_resets(conn: &Connection, out: &EngineOutput) -> Result<usiz
     let mut parent_ts: Vec<i64> = Vec::new();
     for m in out.meters.iter().filter(|m| fam_of(&m.key).is_none() && m.key.starts_with("weekly")) {
         for r in &m.resets {
-            let kind = if r.kind == "scoped_reset" {
+            let kind = if r.kind == "plan_change" {
+                None // the subscription changed: no grant was spent
+            } else if r.kind == "scoped_reset" {
                 // which family: the scoped meter that fell at the same time, else the only one there is
                 scoped
                     .iter()
@@ -353,6 +384,9 @@ pub fn record_limit_resets(conn: &Connection, out: &EngineOutput) -> Result<usiz
             } else {
                 Some("weekly".to_string())
             };
+            if r.kind == "plan_change" {
+                conn.execute("UPDATE reset_grant SET used_at = NULL, used_meter = NULL WHERE used_at = ?1 AND used_meter = ?2", params![r.ts, m.key])?;
+            }
             parent_ts.push(r.ts);
             seen.push((m.key.clone(), r.ts, r.from_pct, r.to_pct, kind));
         }
@@ -457,6 +491,7 @@ pub fn build_input(core: &Core, now: i64, agg: &AggCache) -> Result<EngineInput>
         current_plan: current_plan(core),
         calendar: calendar_spans(core)?,
         grants: grant_inputs(core, now)?,
+        plan_changes: plan_changes(&core.conn, from)?,
         config: engine_config(core),
     })
 }
@@ -999,5 +1034,9 @@ mod tests {
         assert_eq!(used(), vec![(1, None), (2, Some(1000)), (3, Some(50_000))]);
         let events: i64 = c.query_row("SELECT COUNT(*) FROM event WHERE kind = 'limit_reset'", [], |r| r.get(0)).unwrap();
         assert_eq!(events, 2);
+        // the 2nd grant was in fact a change of subscription, known only afterwards: given back
+        out.meters[0].resets[0].kind = "plan_change".into();
+        assert_eq!(record_limit_resets(&c, &out).unwrap(), 0);
+        assert_eq!(used(), vec![(1, None), (2, None), (3, Some(50_000))]);
     }
 }

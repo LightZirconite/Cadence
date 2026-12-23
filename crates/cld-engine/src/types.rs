@@ -40,6 +40,9 @@ pub struct EngineInput {
     pub calendar: Vec<CalendarSpan>,
     /// Limit resets the user holds and has not used yet ("Reset for free" in Claude's settings).
     pub grants: Vec<ResetGrant>,
+    /// When the user changed subscription (ascending): the meter restarts then too, and that
+    /// fall is not a limit reset.
+    pub plan_changes: Vec<i64>,
     pub config: EngineConfig,
 }
 
@@ -324,7 +327,8 @@ pub struct ResetEvent {
     pub to_pct: f64,
     /// `from_pct - to_pct`: points the reset made available again.
     pub given_back_pts: f64,
-    /// "limit_reset" (back to zero) | "scoped_reset" (only a model's share was given back).
+    /// "limit_reset" (back to zero) | "scoped_reset" (only a model's share was given back) |
+    /// "plan_change" (back to zero around a change of subscription).
     pub kind: String,
 }
 

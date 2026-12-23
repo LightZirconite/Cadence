@@ -65,13 +65,18 @@ scoped one (Fable) gives back only the share spent on those models, so the all-m
 to what the other models used. A fall off the slot of at least `max(3, 0.08 * pct)` points is such
 a reset when a later fresh reading, at least 4 minutes after it, confirms the lower level and the
 meter does not jump straight back to the old one within 12 hours (a late reading does; so the
-last reading of the series waits for the next one). What remains on the meter was consumed
+last reading of the series waits for the next one, unless it comes from `desktop_history`, which
+asks the account and not a cache, and shows the meter emptied: from 20 or more to 5 or less).
+A meter emptied that way, or fallen by more than a scoped reset can give back (`100 * share`, plus
+3 points) to 20 or less, is a full reset: `base` 0, and what the later sample shows is new usage
+unless a scoped meter proves a scoped reset. Otherwise, what remains on the meter was consumed
 before the reset and is the `base` of the new segment: the later sample's value when the two
 readings are less than 45 minutes apart or the fall is small; across a longer gap, `pct_before -
 share * scoped_before` when a scoped meter of this one fell to under 30 % of its value at the same
 time and that remainder is at most the later sample (a scoped reset), else 0 (a full reset
 followed by new usage). `MeterOutput.resets` lists the limit resets of the current window
-(`limit_reset` when `to_pct <= 1`, else `scoped_reset`); `WindowSummary.given_back_pts` sums
+(`limit_reset` when `to_pct <= 1`, else `scoped_reset`; `plan_change` instead of `limit_reset`
+within 24 h of an `EngineInput.plan_changes` entry: a new subscription restarts the meter too); `WindowSummary.given_back_pts` sums
 `from - to` of the resets inside a window.
 4. Demand series: `pts[h]` = points consumed in clock hour `h`, computed per segment as in
    section 4. It is defined across resets: a reset does not erase demand.

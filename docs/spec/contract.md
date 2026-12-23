@@ -242,7 +242,8 @@ watched-file change, debounced):
    A limit reset the engine saw on a meter (`engine.meters[].resets`) is recorded once as an
    `event` of kind `limit_reset` and spends the matching declared grant (`reset_grant.used_at`):
    the weekly one for a fall back to zero of the all-models meter, the family's one for a scoped
-   reset; the cycle then computes again so that the dashboard no longer proposes it.
+   reset; a `plan_change` spends none. The plan is remembered (`account.plan_seen`) and a different
+   one is logged as an `event` of kind `plan_change`; the cycle then computes again so that the dashboard no longer proposes it.
 5. Evaluate notifications (section 8).
 
 `cld api …` and `cld report` work without the daemon: they open the database, run the same

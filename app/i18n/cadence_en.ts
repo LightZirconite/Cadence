@@ -111,221 +111,226 @@
 <context>
     <name>DayPlanCard</name>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="102"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="107"/>
         <source>Le jour n&apos;a pas pu être modifié : %1</source>
         <translation>The day could not be changed: %1</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="111"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="116"/>
         <source>Plan de la semaine</source>
         <translation>Week plan</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="112"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="117"/>
         <source>Ce que tu peux dépenser chaque jour pour finir la semaine à %1 · 1 point = 1 % du quota de la semaine</source>
         <translation>What you can spend each day to end the week at %1 · 1 point = 1% of the week&apos;s quota</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="113"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="118"/>
         <source>Chaque jour reçoit une part de ce qu&apos;il reste, selon tes heures habituelles. Jours passés : ce que tu as consommé contre le plan. Aujourd&apos;hui : dépensé, sur ce qui était prévu ce matin. Jours suivants : leur budget et le niveau du compteur en fin de journée si tu le respectes. Les jours où tu travailles d&apos;habitude reçoivent plus. Le plan s&apos;adapte : si tu dépenses plus aujourd&apos;hui, les jours suivants baissent (« 9,0 → 8,0 »), et inversement.</source>
         <translation>Each day gets a share of what is left, based on your usual hours. Past days: what you used against the plan. Today: spent, out of what was planned this morning. Following days: their budget and the meter level at the end of the day if you stick to it. Days when you usually work get more. The plan adapts: if you spend more today, the following days go down (&quot;9.0 → 8.0&quot;), and the other way round.</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="220"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="225"/>
         <source>%1&#xa0;pts</source>
         <translation>%1 pts</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="224"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="229"/>
         <source>%1 : %2 consommés pour %3 prévus. Compteur en fin de journée : %4.</source>
         <translation>%1: %2 used out of %3 planned. Meter at the end of the day: %4.</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="227"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="232"/>
         <source>Aujourd&apos;hui : %1 dépensés sur %2 prévus ce matin. Tu peux encore dépenser %3 d&apos;ici la fin de la journée en restant sur la cible ; le compteur serait alors à %4.</source>
         <translation>Today: %1 spent out of %2 planned this morning. You can still spend %3 by the end of the day and stay on target; the meter would then be at %4.</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="229"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="234"/>
         <source>%1 : budget de %2</source>
         <translation>%1: budget of %2</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="230"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="235"/>
         <source>%1 : reset prévu ce matin-là, le compteur repart de zéro. Budget de %2</source>
         <translation>%1: reset planned that morning, the meter restarts from zero. Budget of %2</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="231"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="236"/>
         <source> (%1 prévus ce matin)</source>
         <translation> (%1 planned this morning)</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="232"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="237"/>
         <source>. À ton rythme habituel tu en dépenserais %1. En suivant le plan, le compteur serait à %2 en fin de journée.</source>
         <translation>. At your usual pace you would spend %1. Following the plan, the meter would be at %2 at the end of the day.</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="250"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="255"/>
         <source>Aujourd&apos;hui</source>
         <translation>Today</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="259"/>
-        <location filename="../qml/components/DayPlanCard.qml" line="381"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="264"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="386"/>
         <source>reset</source>
         <translation>reset</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="259"/>
-        <location filename="../qml/components/DayPlanCard.qml" line="377"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="264"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="382"/>
         <source>à fond</source>
         <translation>all out</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="266"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="271"/>
         <source>Absent</source>
         <translation>Away</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="267"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="272"/>
         <source>%1 pts</source>
         <translation>%1 pts</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="288"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="293"/>
         <source>budget %1</source>
         <translation>budget %1</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="289"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="294"/>
         <source>sur %1 prévus</source>
         <translation>of %1 planned</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="290"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="295"/>
         <source>soir ≈ %1</source>
         <translation>evening ≈ %1</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="298"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="303"/>
         <source>reste %1 pts</source>
         <translation>%1 pts left</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="310"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="315"/>
         <source>au-dessus</source>
         <translation>over</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="310"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="315"/>
         <source>en dessous</source>
         <translation>under</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="310"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="315"/>
         <source>ok</source>
         <translation>ok</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="327"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="332"/>
         <source>Jour « à fond ». Cliquer pour revenir à un jour normal.</source>
         <translation>&quot;All out&quot; day. Click to go back to a normal day.</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="328"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="333"/>
         <source>À fond : tu comptes pousser ce jour-là. Son budget grossit, celui des autres jours baisse.</source>
         <translation>All out: you plan to push on that day. Its budget grows, the other days&apos; budgets shrink.</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="338"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="343"/>
         <source>Jour « absent ». Cliquer pour revenir à un jour normal.</source>
         <translation>&quot;Away&quot; day. Click to go back to a normal day.</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="339"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="344"/>
         <source>Absent : tu ne seras pas là ce jour-là. Son budget va aux autres jours.</source>
         <translation>Away: you won&apos;t be around that day. Its budget goes to the other days.</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="352"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="357"/>
         <source>%1 prévu ce jour-là. %2
 Cliquer pour ne plus le prévoir.</source>
         <translation>%1 planned that day. %2
 Click to stop planning it.</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="356"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="361"/>
         <source>Prévoir mon %1 ce jour-là : Cadence dira ce qu&apos;il rendra.</source>
         <translation>Plan my %1 for that day: Cadence will tell you what it gives back.</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="358"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="363"/>
         <source>Prévoir mon reset ce jour-là : </source>
         <translation>Plan my reset for that day: </translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="359"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="364"/>
         <source>jusqu&apos;à +%1&#xa0;pts à consommer cette semaine.</source>
         <translation>up to +%1 pts to use this week.</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="360"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="365"/>
         <source>presque sans effet ce jour-là (pas assez à rendre, ou plus assez de temps après).</source>
         <translation>almost no effect that day (not enough to give back, or not enough time left afterwards).</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="361"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="366"/>
         <source>Avant ce jour tu peux tout dépenser jusqu&apos;à 100&#xa0;%, puis le compteur repart de zéro.</source>
         <translation>Before that day you can spend everything up to 100%, then the meter restarts from zero.</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="379"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="384"/>
         <source>absent</source>
         <translation>away</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="383"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="388"/>
         <source>Dis quand tu veux pousser, quand tu ne seras pas là, ou quel jour tu comptes utiliser ton reset : le budget des autres jours s&apos;adapte.</source>
         <translation>Tell Cadence when you want to push, when you won&apos;t be around, or which day you plan to use your reset: the budget of the other days adapts.</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="384"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="389"/>
         <source>Dis quand tu veux pousser ou quand tu ne seras pas là : le budget des autres jours s&apos;adapte.</source>
         <translation>Tell Cadence when you want to push or when you won&apos;t be around: the budget of the other days adapts.</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="405"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="411"/>
+        <source>Reset du %1 détecté tout seul, rien à déclarer. S&apos;il t&apos;en reste un autre à utiliser, déclare-le : Cadence dira quand il rapporte le plus.</source>
+        <translation>Reset of %1 detected on its own, nothing to declare. If you have another one left, declare it: Cadence will say when it pays off most.</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/DayPlanCard.qml" line="412"/>
         <source>Claude t&apos;a offert un reset (« Reset for free ») ? Déclare-le : tu pourras le placer sur un jour, et Cadence dira ce qu&apos;il rapporte.</source>
         <translation>Did Claude give you a reset (&quot;Reset for free&quot;)? Declare it: you can then place it on a day, and Cadence will tell you what it gains.</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="413"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="420"/>
         <source>Déclarer un reset</source>
         <translation>Declare a reset</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="425"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="432"/>
         <source>Hebdomadaire</source>
         <translation>Weekly</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="428"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="435"/>
         <source>expire le jj/mm/aaaa</source>
         <translation>expires yyyy-mm-dd</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="430"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="437"/>
         <source>Ajouter</source>
         <translation>Add</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="438"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="445"/>
         <source>Date attendue au format jj/mm/aaaa (ou laisse vide si tu ne la connais pas).</source>
         <translation>Expected date format: yyyy-mm-dd (or leave empty if you don&apos;t know it).</translation>
     </message>
     <message>
-        <location filename="../qml/components/DayPlanCard.qml" line="446"/>
+        <location filename="../qml/components/DayPlanCard.qml" line="453"/>
         <source>Annuler</source>
         <translation>Cancel</translation>
     </message>
@@ -815,12 +820,22 @@ Click to stop planning it.</translation>
         <translation>Points per hour</translation>
     </message>
     <message>
-        <location filename="../qml/components/HourlyChart.qml" line="168"/>
+        <location filename="../qml/components/HourlyChart.qml" line="117"/>
+        <source>nouvel abonnement</source>
+        <translation>new subscription</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/HourlyChart.qml" line="117"/>
+        <source>reset utilisé</source>
+        <translation>reset used</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/HourlyChart.qml" line="173"/>
         <source>Hors de cette machine</source>
         <translation>Not on this machine</translation>
     </message>
     <message>
-        <location filename="../qml/components/HourlyChart.qml" line="169"/>
+        <location filename="../qml/components/HourlyChart.qml" line="174"/>
         <source>Total</source>
         <translation>Total</translation>
     </message>
@@ -1219,6 +1234,11 @@ The small tick marks where you should be now to end the week at %1 following you
         <location filename="../qml/pages/OverviewPage.qml" line="221"/>
         <source>La dernière mesure date de %1.</source>
         <translation>The last measurement is from %1.</translation>
+    </message>
+    <message>
+        <location filename="../qml/pages/OverviewPage.qml" line="400"/>
+        <source>Nouvel abonnement %1 · %2 : %3 → %4</source>
+        <translation>New subscription %1 · %2: %3 → %4</translation>
     </message>
     <message>
         <location filename="../qml/pages/OverviewPage.qml" line="452"/>
@@ -2938,47 +2958,57 @@ The small tick marks where you should be now to end the week at %1 following you
         <translation>blocked</translation>
     </message>
     <message>
-        <location filename="../qml/components/WeekChart.qml" line="156"/>
+        <location filename="../qml/components/WeekChart.qml" line="169"/>
+        <source>nouvel abonnement</source>
+        <translation>new subscription</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/WeekChart.qml" line="169"/>
+        <source>reset utilisé</source>
+        <translation>reset used</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/WeekChart.qml" line="157"/>
         <source>maintenant</source>
         <translation>now</translation>
     </message>
     <message>
-        <location filename="../qml/components/WeekChart.qml" line="174"/>
+        <location filename="../qml/components/WeekChart.qml" line="181"/>
         <source>bloqué %1 %2</source>
         <translation>blocked %1 %2</translation>
     </message>
     <message>
-        <location filename="../qml/components/WeekChart.qml" line="255"/>
+        <location filename="../qml/components/WeekChart.qml" line="262"/>
         <source>Mesuré</source>
         <translation>Measured</translation>
     </message>
     <message>
-        <location filename="../qml/components/WeekChart.qml" line="256"/>
+        <location filename="../qml/components/WeekChart.qml" line="263"/>
         <source>Prévision</source>
         <translation>Forecast</translation>
     </message>
     <message>
-        <location filename="../qml/components/WeekChart.qml" line="256"/>
+        <location filename="../qml/components/WeekChart.qml" line="263"/>
         <source>%1 (bloqué)</source>
         <translation>%1 (blocked)</translation>
     </message>
     <message>
-        <location filename="../qml/components/WeekChart.qml" line="257"/>
+        <location filename="../qml/components/WeekChart.qml" line="264"/>
         <source>Probablement</source>
         <translation>Probably</translation>
     </message>
     <message>
-        <location filename="../qml/components/WeekChart.qml" line="257"/>
+        <location filename="../qml/components/WeekChart.qml" line="264"/>
         <source>entre %1 et %2</source>
         <translation>between %1 and %2</translation>
     </message>
     <message>
-        <location filename="../qml/components/WeekChart.qml" line="258"/>
+        <location filename="../qml/components/WeekChart.qml" line="265"/>
         <source>Rythme idéal</source>
         <translation>Ideal pace</translation>
     </message>
     <message>
-        <location filename="../qml/components/WeekChart.qml" line="259"/>
+        <location filename="../qml/components/WeekChart.qml" line="266"/>
         <source>Semaine type</source>
         <translation>Typical week</translation>
     </message>

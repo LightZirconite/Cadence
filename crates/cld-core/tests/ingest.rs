@@ -294,6 +294,20 @@ fn sources_pipeline_and_api() {
     let _ = db::kv_get(&core.conn, "x");
 }
 
+/// The plan the user switches to is logged once, with its time; the first one seen is no change.
+#[test]
+fn a_new_plan_is_logged_once() {
+    let (mut core, _) = setup("plan_change");
+    let n = |c: &Core| count(c, "SELECT COUNT(*) FROM event WHERE kind = 'plan_change'");
+    core.cfg.plan = "max".into();
+    pipeline::note_plan(&core, 1000).unwrap();
+    assert_eq!(n(&core), 0);
+    core.cfg.plan = "ultra".into();
+    pipeline::note_plan(&core, 2000).unwrap();
+    pipeline::note_plan(&core, 3000).unwrap();
+    assert_eq!(n(&core), 1);
+}
+
 #[test]
 fn switch_log_and_desktop_sessions() {
     let root = tmp("s6_s7");

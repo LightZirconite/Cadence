@@ -1803,6 +1803,60 @@ fn the_scoped_meter_tells_a_scoped_reset_from_a_full_one() {
     assert!(f.used_pct <= 3.0 && f.resets.len() == 1, "Fable restarted: {} {:?}", f.used_pct, f.resets);
 }
 
+/// What the reset left is not what the first reading after it shows: at 100, a reset, then 4
+/// points spent before the next poll. That is still a full reset, and the 4 points are new usage.
+#[test]
+fn a_full_reset_stays_full_when_usage_resumes_at_once() {
+    let h = 3600;
+    let mut pts = ramp(900, 0.0, 70 * h, 100.0);
+    pts.extend(ramp(70 * h + 900, 4.0, 80 * h - 60, 8.0));
+    let out = run(&current_week(17, 80.0, &pts));
+    let m = &out.meters[0];
+    assert_eq!(m.resets.len(), 1, "{:?}", m.resets);
+    let r = &m.resets[0];
+    assert_eq!(r.kind, "limit_reset", "{r:?}");
+    assert!(r.to_pct <= 0.01 && r.given_back_pts >= 99.0, "{r:?}");
+    assert!((m.demand_so_far - 108.0).abs() <= 1.5, "100 before + 8 after: {}", m.demand_so_far);
+}
+
+/// The history Claude Desktop keeps is read from the account itself, never from the cache of an
+/// idle session: a fall back to about zero there is a reset at the first reading. A partial fall,
+/// or a return to the old level, still is not.
+#[test]
+fn a_desktop_reading_back_at_zero_is_a_reset_at_once() {
+    let h = 3600;
+    let at = |last: &[(i64, f64)]| {
+        let mut input = current_week(18, 70.5, &ramp(900, 0.0, 70 * h, 100.0));
+        for &(dt, pct) in last {
+            input.meters[0].samples.push(MeterSample { ts: ANCHOR - WEEK + dt, pct, resets_at: None, source: "desktop_history".into() });
+        }
+        run(&input)
+    };
+    let out = at(&[(70 * h + 600, 1.0)]);
+    let m = &out.meters[0];
+    assert!(m.used_pct <= 2.0, "followed at the first reading: {}", m.used_pct);
+    assert_eq!(m.resets.len(), 1);
+    assert_eq!(m.resets[0].kind, "limit_reset");
+    let partial = at(&[(70 * h + 600, 60.0)]);
+    assert!(partial.meters[0].resets.is_empty(), "a partial fall waits: {:?}", partial.meters[0].resets);
+    let back = at(&[(70 * h + 300, 1.0), (70 * h + 600, 100.0)]);
+    assert!(back.meters[0].resets.is_empty(), "the meter came back: {:?}", back.meters[0].resets);
+}
+
+/// Changing plan also restarts the meter. Near a change the user made, the fall is named after it.
+#[test]
+fn a_fall_near_a_plan_change_is_not_a_limit_reset() {
+    let h = 3600;
+    let mut pts = ramp(900, 0.0, 70 * h, 100.0);
+    pts.extend(ramp(70 * h + 900, 0.0, 80 * h - 60, 6.0));
+    let mut input = current_week(19, 80.0, &pts);
+    input.plan_changes = vec![ANCHOR - WEEK + 72 * h];
+    let r = run(&input).meters[0].resets.clone();
+    assert_eq!((r.len(), r[0].kind.as_str()), (1, "plan_change"), "{r:?}");
+    input.plan_changes = vec![ANCHOR - WEEK + 20 * h];
+    assert_eq!(run(&input).meters[0].resets[0].kind, "limit_reset", "a change two days earlier explains nothing");
+}
+
 // ------------------------------------------------------------------------------------------
 // limit resets held by the user (grants)
 // ------------------------------------------------------------------------------------------

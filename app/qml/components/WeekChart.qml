@@ -130,8 +130,9 @@ Item {
             }
 
             // observed + soft area
-            const a = s.actual || []
-            if (a.length > 1) {
+            const resets = chart.meter.resets || []
+            for (const a of C.cutAtResets(s.actual, resets, true)) {
+                if (a.length < 2) continue
                 const grad = ctx.createLinearGradient(0, top, 0, bot)
                 grad.addColorStop(0, C.css(chart.lineColor, Theme.dark ? 0.22 : 0.16))
                 grad.addColorStop(1, C.css(chart.lineColor, 0))
@@ -162,6 +163,12 @@ Item {
                     ctx.beginPath(); ctx.arc(xn, chart.yOf(used), 4, 0, 2 * Math.PI); ctx.fill()
                 }
             }
+            // resets used in the week: the meter restarted there
+            for (const r of resets)
+                C.resetMark(ctx, chart.xOf(r.ts), chart.yOf(100) + 4, bot, W - chart.padR,
+                            [r.kind === "plan_change" ? qsTr("nouvel abonnement") : qsTr("reset utilisé"),
+                             Fmt.pct(r.from_pct) + " \u2192 " + Fmt.pct(r.to_pct)],
+                            C.css(Theme.opportunity), C.css(Theme.surface, 0.9))
             // moment of reaching 100 %
             const f = chart.meter.forecast || {}
             if (f.hit_ts_p50) {

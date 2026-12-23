@@ -132,10 +132,15 @@ pub fn evaluate(conn: &Connection, cfg: &Config, now: i64, input: &EngineInput, 
                 } else {
                     tr!("De {} à {} : le compteur repart de zéro.", "From {} to {}: the meter starts again from zero.", util::fmt_pct(r.from_pct), util::fmt_pct(r.to_pct))
                 };
+                let title = if r.kind == "plan_change" {
+                    tr!("{} : nouvel abonnement", "{}: new subscription", mi.label)
+                } else {
+                    tr!("{} : reset utilisé", "{}: reset used", mi.label)
+                };
                 notes.push(Note {
                     id: format!("limit_reset:{}", mi.key),
                     tone: "info".into(),
-                    title: tr!("{} : reset utilisé", "{}: reset used", mi.label),
+                    title,
                     body: tr!("{what} Le reset de la semaine reste {}.", "{what} The weekly reset stays {}.", util::fmt_short_time_fr(m.window_end, &tz)),
                     key: format!("limit_reset:{}:{}", mi.key, r.ts),
                 });

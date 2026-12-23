@@ -109,8 +109,13 @@ Item {
                 for (let i = 1; i < pts.length; i++) ctx.lineTo(chart.xOf(pts[i][0]), yTop(Math.min(100, pts[i][1])))
                 ctx.stroke(); ctx.setLineDash([])
             }
-            line(s.ideal, C.css(Theme.text2, 0.8), 1.4, [5, 4])
-            line(s.actual, C.css(Theme.accent), 2.2)
+            const resets = chart.meter.resets || []
+            for (const q of C.cutAtResets(s.ideal, resets, false)) line(q, C.css(Theme.text2, 0.8), 1.4, [5, 4])
+            for (const q of C.cutAtResets(s.actual, resets, true)) line(q, C.css(Theme.accent), 2.2)
+            for (const r of resets)
+                C.resetMark(ctx, chart.xOf(r.ts), yTop(100) + 4, chart.barBot, W - chart.padR,
+                            [r.kind === "plan_change" ? qsTr("nouvel abonnement") : qsTr("reset utilisé")],
+                            C.css(Theme.opportunity), C.css(Theme.surface, 0.9))
         }
     }
 

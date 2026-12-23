@@ -330,6 +330,7 @@ pub fn generate(cfg: &SynthConfig) -> (EngineInput, SynthTruth) {
         current_plan: "ultra".into(),
         calendar: Vec::new(),
         grants: Vec::new(),
+        plan_changes: Vec::new(),
         config: EngineConfig::default(),
     };
     (input, truth)

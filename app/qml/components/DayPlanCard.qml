@@ -47,6 +47,11 @@ Card {
     property int pendingId: -1
     // A `reset-plan` in flight on that day: "on" | "off" | "".
     property string pendingReset: ""
+    // The last limit reset seen on the meter this week: nobody has to declare it.
+    readonly property var usedReset: {
+        const l = ((meter || {}).resets || []).filter(r => r.kind !== "plan_change")
+        return l.length ? l[l.length - 1] : null
+    }
     // Declaring a first reset from here (the full list lives in the settings).
     property bool declaring: false
     property int addId: -1
@@ -402,7 +407,9 @@ Card {
             spacing: 8
             Icon { name: "refresh"; size: 14; color: Theme.accent; Layout.alignment: Qt.AlignVCenter }
             Text {
-                text: qsTr("Claude t'a offert un reset (« Reset for free ») ? Déclare-le : tu pourras le placer sur un jour, et Cadence dira ce qu'il rapporte.")
+                text: plan.usedReset
+                      ? qsTr("Reset du %1 détecté tout seul, rien à déclarer. S'il t'en reste un autre à utiliser, déclare-le : Cadence dira quand il rapporte le plus.").arg(Fmt.dateTime(plan.usedReset.ts))
+                      : qsTr("Claude t'a offert un reset (« Reset for free ») ? Déclare-le : tu pourras le placer sur un jour, et Cadence dira ce qu'il rapporte.")
                 color: Theme.text3
                 font.pixelSize: Theme.fsSmall
                 wrapMode: Text.WordWrap

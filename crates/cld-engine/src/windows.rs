@@ -32,6 +32,8 @@ pub(crate) struct Clean {
     /// Re-sent from the cache of an idle session (source `mod_idle`): may describe an older
     /// state of the meter than its timestamp says.
     pub idle: bool,
+    /// Read by Claude Desktop from the account itself (`desktop_history`), never from a cache.
+    pub direct: bool,
     /// A fall off the weekly slot that the following readings confirm (a limit reset).
     pub fall: bool,
 }
@@ -44,6 +46,8 @@ pub(crate) struct ResetEv {
     pub from: f64,
     /// What remained on the meter right after it (0 for a full reset).
     pub to: f64,
+    /// Everything was given back (as opposed to a model's share).
+    pub full: bool,
     /// On the weekly slot (or announced by the meter's own window end).
     pub scheduled: bool,
 }
@@ -125,7 +129,7 @@ pub(crate) fn clean(m: &MeterInput, now: i64) -> Vec<Clean> {
         if out.last().is_some_and(|l| l.ts == ts) {
             continue;
         }
-        out.push(Clean { ts, pct, resets_at: ra, idle: pr == 7, fall: false });
+        out.push(Clean { ts, pct, resets_at: ra, idle: pr == 7, direct: pr == 4, fall: false });
     }
     // the weekly slot as far as the readings know it: a fall across it is the scheduled reset
     let grid = m.resets_at.filter(|r| *r > 0).or_else(|| out.iter().rev().find_map(|s| s.resets_at));
@@ -148,6 +152,12 @@ fn big_fall(p: f64, c: f64) -> bool {
     c <= p - f64::max(2.0, 0.3 * p)
 }
 
+/// The meter is back to about nothing. What little it shows was consumed since: at full speed a
+/// few points go by between two polls.
+fn emptied(p: f64, c: f64) -> bool {
+    p >= 20.0 && c <= 5.0
+}
+
 /// Removes readings that describe an older state of the meter than the samples around them,
 /// and flags the falls that are limit resets.
 ///
@@ -168,6 +178,8 @@ fn big_fall(p: f64, c: f64) -> bool {
 ///   within 12 hours (a night). A real reset is followed by a gradual climb, a late reading by
 ///   an immediate return. The last reading of the series cannot be confirmed yet: it waits for
 ///   the next one, so a reset is followed one reading late rather than on a single odd value.
+///   One case needs no second reading: Claude Desktop, which asks the account and not a cache,
+///   shows the meter emptied (on the real history, its 13 falls in 2 460 weekly readings were all resets).
 fn drop_stale(v: Vec<Clean>, w: i64, grid: Option<i64>) -> Vec<Clean> {
     let expired = |s: &Clean| s.resets_at.is_some_and(|r| r + 120 < s.ts) && s.pct > 0.5;
     let same_window = |a: &Clean, b: &Clean| match (a.resets_at, b.resets_at) {
@@ -209,7 +221,7 @@ fn drop_stale(v: Vec<Clean>, w: i64, grid: Option<i64>) -> Vec<Clean> {
                 if !(slot || announced) {
                     let back = p.pct - f64::max(2.0, 0.25 * fall);
                     let mut between_max = c.pct;
-                    let (mut rebound, mut confirmed) = (false, false);
+                    let (mut rebound, mut confirmed) = (false, c.direct && emptied(p.pct, c.pct));
                     for s in v[i + 1..].iter().take_while(|s| s.ts <= c.ts + STALE_LOOKAHEAD_S) {
                         if expired(s) || s.idle {
                             continue;
@@ -269,6 +281,13 @@ fn scoped_remainder(scoped: &[ScopedHint], p: &Clean, c: &Clean) -> Option<f64> 
         }
     }
     None
+}
+
+/// Off the slot, whether everything was given back although the later reading is not at zero:
+/// the meter was emptied, or it fell by more than a scoped reset can give back (`share x 100`).
+fn full_reset(scoped: &[ScopedHint], p: f64, c: f64) -> bool {
+    let most = scoped.iter().map(|h| 100.0 * h.share).fold(0.0, f64::max);
+    emptied(p, c) || (most > 0.0 && c <= 20.0 && p - c > most + 3.0)
 }
 
 /// A reset while the timeline is built: its time, the start of the interval holding the points
@@ -337,6 +356,7 @@ pub(crate) fn build(m: &MeterInput, w: i64, now: i64, scoped: &[ScopedHint], war
             // a large fall is read as a full reset followed by new usage.
             let base = match scoped_remainder(scoped, p, c) {
                 Some(rest) => rest,
+                None if full_reset(scoped, p.pct, c.pct) => 0.0,
                 None if c.ts - p.ts <= GAP_S || !big => c.pct,
                 None => 0.0,
             };
@@ -503,7 +523,7 @@ pub(crate) fn build(m: &MeterInput, w: i64, now: i64, scoped: &[ScopedHint], war
     Timeline {
         samples,
         resets: resets.iter().map(|r| r.t).collect(),
-        events: resets.iter().map(|r| ResetEv { ts: r.t, from: r.from, to: r.base, scheduled: r.scheduled }).collect(),
+        events: resets.iter().map(|r| ResetEv { ts: r.t, from: r.from, to: r.base, full: r.base <= 1.0, scheduled: r.scheduled }).collect(),
         segments: segs,
         anchor: a,
         anchored,

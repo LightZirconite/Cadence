@@ -898,7 +898,14 @@ fn live(p: &Prepared, mi: usize, input: &EngineInput, hy: &Hyper, parent: Option
                 from_pct: r2(e.from),
                 to_pct: r2(e.to),
                 given_back_pts: r2((e.from - e.to).max(0.0)),
-                kind: if e.to > 1.0 { "scoped_reset" } else { "limit_reset" }.into(),
+                kind: if !e.full {
+                    "scoped_reset"
+                } else if input.plan_changes.iter().any(|t| (t - e.ts).abs() <= DAY) {
+                    "plan_change"
+                } else {
+                    "limit_reset"
+                }
+                .into(),
             })
             .collect(),
     };

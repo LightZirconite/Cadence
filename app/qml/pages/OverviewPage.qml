@@ -36,7 +36,7 @@ Page {
         const out = []
         for (const m of meters)
             for (const r of (m.resets || []))
-                out.push({ meter: shortName(m), ts: r.ts, from: r.from_pct, to: r.to_pct, back: r.given_back_pts, scoped: r.kind === "scoped_reset" })
+                out.push({ meter: shortName(m), ts: r.ts, from: r.from_pct, to: r.to_pct, back: r.given_back_pts, scoped: r.kind === "scoped_reset", plan: r.kind === "plan_change" })
         return out.sort((a, b) => a.ts - b.ts)
     }
     property string chartMeter: "weekly_all"
@@ -391,13 +391,13 @@ Page {
                     required property var modelData
                     spacing: 8
                     Layout.fillWidth: true
-                    Icon { name: "refresh"; size: 13; stroke: 1.8; color: Theme.text3 }
+                    Icon { name: "refresh"; size: 13; stroke: 1.8; color: Theme.opportunity }
                     Text {
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
-                        color: Theme.text2
+                        color: Theme.text
                         font.pixelSize: Theme.fsSmall
-                        text: qsTr("Reset utilisé %1 · %2 : %3 → %4").arg(Fmt.dateTime(ur.modelData.ts)).arg(ur.modelData.meter)
+                        text: (ur.modelData.plan ? qsTr("Nouvel abonnement %1 · %2 : %3 → %4") : qsTr("Reset utilisé %1 · %2 : %3 → %4")).arg(Fmt.dateTime(ur.modelData.ts)).arg(ur.modelData.meter)
                               .arg(Fmt.pct(ur.modelData.from)).arg(Fmt.pct(ur.modelData.to))
                     }
                     HoverHandler { id: urh }
