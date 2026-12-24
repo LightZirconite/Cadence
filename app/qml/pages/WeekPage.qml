@@ -74,7 +74,7 @@ Page {
                 label: d.when === "today" ? qsTr("Aujourd'hui") : d.label,
                 value: d.when === "future" ? d.budget_pts : d.actual_pts,
                 display: d.when === "future" ? qsTr("budget %1").arg(Fmt.num(d.budget_pts, 1)) : qsTr("%1 pts").arg(Fmt.num(d.actual_pts, 1)),
-                sub: d.when === "future" ? qsTr("à venir") : (d.mode === "away" ? qsTr("absent") : (d.mode === "intense" ? qsTr("à fond") : "")),
+                sub: d.when === "future" ? qsTr("à venir") : (d.reset_used ? qsTr("reset utilisé") : d.mode === "away" ? qsTr("absent") : (d.mode === "intense" ? qsTr("à fond") : "")),
                 color: d.when === "future" ? Theme.alpha(Theme.accent, 0.35) : (d.status === "over" ? Theme.warn : Theme.accent)
             }))
         }

@@ -377,7 +377,7 @@ fn weekly(m: &MeterG, all: &[MeterG], x: Option<i64>, planned_at: Option<i64>, t
         );
     }
     let exp = expiry_clause(x, tz);
-    if m.forecast.p_hit >= 0.5 {
+    if m.forecast.p_block >= 0.5 {
         return v(
             "hold",
             2,
@@ -391,7 +391,7 @@ fn weekly(m: &MeterG, all: &[MeterG], x: Option<i64>, planned_at: Option<i64>, t
             None,
         );
     }
-    if m.forecast.p_hit >= 0.2 {
+    if m.forecast.p_block >= 0.2 {
         return v(
             "hold",
             2,
@@ -399,7 +399,7 @@ fn weekly(m: &MeterG, all: &[MeterG], x: Option<i64>, planned_at: Option<i64>, t
             tr!(
                 "Garde-le : si tu atteins 100{pc} cette semaine ({} de risque), utilise-le à ce moment-là.{exp}",
                 "Keep it: if you reach 100{pc} this week ({} risk), use it then.{exp}",
-                pct((m.forecast.p_hit * 100.0).round())
+                pct((m.forecast.p_block * 100.0).round())
             ),
             None,
         );
@@ -616,7 +616,7 @@ fn scoped(fam: &str, all: &[MeterG], x: Option<i64>, planned_at: Option<i64>, tz
         );
     }
     let exp = expiry_clause(x, tz);
-    if s.forecast.p_hit >= 0.5 {
+    if s.forecast.p_block >= 0.5 {
         return v(
             "hold",
             2,

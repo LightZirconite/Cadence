@@ -11,7 +11,10 @@ export type MeterRow = {
   p10: number
   p50: number
   p90: number
-  pHit: number
+  /** Risk of being blocked before the reset, 0 to 1. */
+  risk: number
+  /** 100 % is only reached right before the reset: nothing to warn about. */
+  full: boolean
   /** "6 j 23 h" style countdown to the reset, "" when unknown. */
   resetIn: string
   /** "dimanche vers 15 h" when the meter is likely to reach 100 %, else null. */

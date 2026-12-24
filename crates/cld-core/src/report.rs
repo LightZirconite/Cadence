@@ -17,7 +17,9 @@ pub struct MeterView {
     /// False when there is no observation in the current window (value unknown).
     pub known: bool,
     pub estimated: bool,
+    /// p10, p50, p90 and the risk of being blocked before the reset.
     pub forecast: Option<(f64, f64, f64, f64)>,
+    /// When 100 % is reached, if that would block the user (not when it is right before the reset).
     pub hit_ts: Option<i64>,
     pub window_end: Option<i64>,
     pub last_ts: i64,
@@ -35,8 +37,8 @@ pub fn meter_views(input: &EngineInput, out: &EngineOutput, now: i64) -> Vec<Met
                 used: if m.used_pct_est > 0.0 { m.used_pct_est } else { m.used_pct },
                 known: true,
                 estimated: m.estimated,
-                forecast: if f.method.is_empty() || f.method == "none" { None } else { Some((f.p10, f.p50, f.p90, f.p_hit)) },
-                hit_ts: f.hit_ts_p50,
+                forecast: if f.method.is_empty() || f.method == "none" { None } else { Some((f.p10, f.p50, f.p90, f.p_block)) },
+                hit_ts: f.hit_ts_p50.filter(|_| f.outcome != "full"),
                 window_end: (m.window_end > 0).then_some(m.window_end),
                 last_ts: m.last_sample_ts,
                 stale: m.stale,
@@ -174,14 +176,13 @@ pub fn report(core: &Core, input: &EngineInput, d: &Dashboard, now: i64, md: boo
     }
     for m in &views {
         let fc = match m.forecast {
-            Some((p10, p50, p90, ph)) => tr!(
-                "{} ({}–{}), risque {} {}",
-                "{} ({}–{}), {} risk {}",
+            Some((p10, p50, p90, risk)) => tr!(
+                "{} ({}–{}), risque d'être bloqué {}",
+                "{} ({}–{}), risk of being blocked {}",
                 fmt_pct(p50),
                 util::fmt_num(p10.min(100.0), 0),
                 if p90 > 100.0 { "100+".to_string() } else { util::fmt_num(p90, 0) },
-                fmt_pct(100.0),
-                fmt_pct((ph * 100.0).round())
+                fmt_pct((risk * 100.0).round())
             ),
             None => "—".into(),
         };
@@ -340,7 +341,13 @@ pub fn hook_context(d: &Dashboard, now: i64) -> Option<String> {
         let used = if m.used_pct_est > 0.0 { m.used_pct_est } else { m.used_pct };
         let mut s = format!("{} {}", m.label, fmt_pct(used));
         if !m.forecast.method.is_empty() && m.forecast.method != "none" {
-            s.push_str(&tr!(" (fin de fenêtre prévue {}, risque d'atteindre {} {})", " (forecast at end of window {}, risk of reaching {}: {})", fmt_pct(m.forecast.p50), fmt_pct(100.0), fmt_pct((m.forecast.p_hit * 100.0).round())));
+            // the meter stops at 100: a projected demand above it would only read as an error
+            s.push_str(&tr!(
+                " (fin de fenêtre prévue {}, risque d'être bloqué avant {})",
+                " (forecast at end of window {}, risk of being blocked before then {})",
+                fmt_pct(m.forecast.p50.min(100.0)),
+                fmt_pct((m.forecast.p_block * 100.0).round())
+            ));
         }
         parts.push(s);
     }
@@ -358,9 +365,22 @@ pub fn hook_context(d: &Dashboard, now: i64) -> Option<String> {
     }
     // Caution when a fleet of agents would endanger a meter.
     let rec_hours = e.modes.recommended.as_ref().and_then(|r| e.modes.rows.iter().find(|x| &x.mode == r)).map(|x| x.hours_affordable);
-    let danger = e.advice.tone == "danger" || e.meters.iter().any(|m| !m.estimated && m.forecast.p_hit >= 0.5);
+    let danger = e.advice.tone == "danger" || e.meters.iter().any(|m| !m.estimated && matches!(m.forecast.outcome.as_str(), "blocked" | "will_block"));
+    // On the last day, points that are not used are lost: say so instead of asking for restraint.
+    let to_burn = e
+        .meters
+        .first()
+        .filter(|m| !danger && !m.estimated && m.forecast.outcome == "room" && m.window_end > now && m.window_end - now <= 86_400)
+        .map(|m| 100.0 - m.used_pct_est.max(m.used_pct))
+        .filter(|left| *left >= 5.0);
     let tight = rec_hours.map(|h| h < 3.0).unwrap_or(false) || e.modes.recommended.is_none() && !e.modes.rows.is_empty();
-    if danger || tight {
+    if let Some(left) = to_burn {
+        line2.push(tr!(
+            "Il reste {} points à utiliser avant le reset, sinon ils sont perdus : inutile d'économiser",
+            "{} points are left to use before the reset, or they are lost: no need to hold back",
+            util::fmt_num(left, 0)
+        ));
+    } else if danger || tight {
         line2.push(trs!("Prudence : lancer une flotte de sous-agents risque d'épuiser le quota avant le reset ; préfère peu d'agents et un effort modéré", "Caution: launching a fleet of subagents may exhaust the quota before the reset; prefer few agents and a moderate effort").into());
     }
     let mut s = line1;
@@ -412,11 +432,21 @@ mod tests {
         m.forecast.method = "analog".into();
         m.forecast.p50 = 91.0;
         m.forecast.p_hit = 0.6;
+        m.forecast.p_block = 0.6;
+        m.forecast.outcome = "will_block".into();
         d.engine.meters.push(m);
         d.engine.modes.recommended = Some("fable:high".into());
         let s = hook_context(&d, now).unwrap();
         assert!(s.contains("34\u{a0}%") && s.contains("91\u{a0}%") && s.contains("Fable · élevé") && s.contains("Prudence"), "{s}");
         assert!(s.lines().count() <= 2);
+        // the last day with points left: use them, no call for restraint
+        let m = &mut d.engine.meters[0];
+        m.window_end = now + 9 * 3600;
+        m.forecast.p50 = 101.0;
+        m.forecast.p_block = 0.1;
+        m.forecast.outcome = "room".into();
+        let s = hook_context(&d, now).unwrap();
+        assert!(s.contains("66 points à utiliser") && !s.contains("Prudence") && !s.contains("101"), "{s}");
         d.generated_at = now - 3600;
         assert!(hook_context(&d, now).is_none());
     }

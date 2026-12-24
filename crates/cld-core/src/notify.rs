@@ -71,8 +71,16 @@ pub fn evaluate(conn: &Connection, cfg: &Config, now: i64, input: &EngineInput, 
         if n.thresholds {
             // Only the highest crossed threshold is announced.
             if let Some(t) = n.threshold_values.iter().copied().filter(|t| used >= *t).fold(None, |m: Option<f64>, t| Some(m.map_or(t, |m| m.max(t)))) {
-                let tone = if t >= 95.0 { "danger" } else { "warn" };
-                let title = if t >= 100.0 {
+                // Near the end of the window a full meter is the goal, not an alarm.
+                let calm = mo.is_some_and(|m| matches!(m.forecast.outcome.as_str(), "full" | "room"));
+                let tone = if calm {
+                    "info"
+                } else if t >= 95.0 {
+                    "danger"
+                } else {
+                    "warn"
+                };
+                let title = if t >= 100.0 && !calm {
                     tr!("{} : limite atteinte", "{}: limit reached", mi.label)
                 } else {
                     tr!("{} : {} utilisés", "{}: {} used", mi.label, util::fmt_pct(t))
@@ -86,7 +94,7 @@ pub fn evaluate(conn: &Connection, cfg: &Config, now: i64, input: &EngineInput, 
             }
         }
         if let Some(m) = mo {
-            if n.p_hit && m.forecast.p_hit >= 0.5 && used < 100.0 {
+            if n.p_hit && m.forecast.outcome == "will_block" && used < 100.0 {
                 let when = m.forecast.hit_ts_p50.map(|t| util::fmt_moment_fr(t, &tz, now)).unwrap_or_else(|| trs!("avant le reset", "before the reset").into());
                 notes.push(Note {
                     id: format!("p_hit:{}", m.key),
@@ -105,7 +113,13 @@ pub fn evaluate(conn: &Connection, cfg: &Config, now: i64, input: &EngineInput, 
                         id: format!("reset_reminder:{}:{h}", m.key),
                         tone: "opportunity".into(),
                         title: tr!("{} : reset dans {}", "{}: resets in {}", m.label, util::fmt_duration_fr(left)),
-                        body: tr!("{:.0} points à utiliser avant {}.", "{:.0} points to use before {}.", m.forecast.waste_pts_p50, util::fmt_short_time_fr(m.window_end, &tz)),
+                        body: tr!(
+                            "{:.0} points à utiliser avant {} : à ton rythme, {:.0} seraient perdus.",
+                            "{:.0} points to use before {}: at your pace, {:.0} would be lost.",
+                            (100.0 - used).max(0.0),
+                            util::fmt_short_time_fr(m.window_end, &tz),
+                            m.forecast.waste_pts_p50
+                        ),
                         key: format!("rem:{}:{}:{h}", m.key, m.window_end),
                     });
                 }

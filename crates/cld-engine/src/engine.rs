@@ -432,6 +432,7 @@ pub(crate) fn prepare(input: &EngineInput) -> Prepared {
             .collect();
         for (w, cov) in m.wins.iter_mut().zip(covers) {
             if let Some(cov) = cov {
+                w.away_frac = sdiv(cov.iter().map(|c| c.0).sum(), cov.len() as f64);
                 let shape: Vec<f64> = (0..m.n_h).map(|j| how(w.start + j as i64 * HOUR).map(|b| shape168[b]).unwrap_or(0.0)).collect();
                 w.set_normal_equivalent(&cov, fi, &shape);
             }
@@ -610,6 +611,7 @@ fn live(p: &Prepared, mi: usize, input: &EngineInput, hy: &Hyper, parent: Option
         cal_away: p.post.cal_away,
         hw: hw.clone(),
         budget_a: forecast::budgeting(&cands),
+        away_loss: forecast::away_loss(&cands),
     };
     let bpts = if m.long && m.tl.anchored {
         backtest::points(&m.wins, &p.rfit, &input.calendar, w_s, p.hw, mix_seed(cfg.seed, str_hash(&m.key)), &|ws| {
@@ -649,12 +651,13 @@ fn live(p: &Prepared, mi: usize, input: &EngineInput, hy: &Hyper, parent: Option
         ("analog", r, w, n_eff)
     } else if cands.len() == 1 {
         let lin = forecast::linear(&st);
-        let an = est + fx.r[0];
+        let an = est + fx.r[0].at(1.0);
         let p50 = (lin.p50 + an) / 2.0;
         let k = 1.0 + 0.6 * (1.0 - ef).max(0.0).sqrt();
         let p10 = (p50 - (lin.p50 - lin.p10)).max(est);
         let p90 = p50 + (lin.p90 - lin.p50);
         let mut r = Mc { p10, p50, p90, p_hit: forecast::lognormal_hit(est, p50 - est, k), ..Default::default() };
+        r.p_block = forecast::linear_block(&st, p50 - est, k);
         r.hit_p50 = forecast::linear_hit(&st, p50);
         r.hit_p10 = forecast::linear_hit(&st, p90);
         r.fan = forecast::linear_fan(&st, p10, p50, p90);
@@ -668,6 +671,7 @@ fn live(p: &Prepared, mi: usize, input: &EngineInput, hy: &Hyper, parent: Option
     let p50 = fin(mcr.p50).max(p10);
     let p90 = fin(mcr.p90).max(p50);
     let p_hit = clampf(mcr.p_hit, 0.0, 1.0);
+    let p_block = clampf(mcr.p_block, 0.0, p_hit);
     // analogs behind the pace profile and the typical curve: the parent's for method "parent"
     let (cand_meter, cand_idx) = match par {
         Some((pi, pl)) => (pi, pl.cand_idx.clone()),
@@ -700,6 +704,8 @@ fn live(p: &Prepared, mi: usize, input: &EngineInput, hy: &Hyper, parent: Option
         p50: r2(p50),
         p90: r2(p90),
         p_hit: r3(p_hit),
+        p_block: r3(p_block),
+        outcome: forecast::outcome(method, est, p_hit, p_block, w_h - x_h, w_h).into(),
         // A date for "100 % reached" only when it is more likely than not: with a 40 % risk the
         // median of the draws that hit is not when the meter will reach 100.
         hit_ts_p50: if p_hit >= 0.5 { mcr.hit_p50.map(to_ts) } else { None },
@@ -816,6 +822,8 @@ fn live(p: &Prepared, mi: usize, input: &EngineInput, hy: &Hyper, parent: Option
     split.push(FamilyShare { family: "non_local".into(), pts: r2(cur.nl_pts), cost_usd: 0.0 });
 
     // ---- day-by-day plan (section 7.2)
+    let used_resets: Vec<(i64, f64, f64)> =
+        m.tl.events.iter().filter(|e| !e.scheduled && e.ts > start + 1800 && e.ts <= now).map(|e| (e.ts, e.from, e.to)).collect();
     let mut pace_out = po.pace.clone();
     let days_rem = ((end - now).max(0) as f64 / 86_400.0).max(0.0);
     pace_out.days_remaining = r3(days_rem);
@@ -859,6 +867,7 @@ fn live(p: &Prepared, mi: usize, input: &EngineInput, hy: &Hyper, parent: Option
             budget: &budget,
             planned_reset,
             c_week,
+            used: &used_resets,
         })
     } else {
         Vec::new()
@@ -921,7 +930,7 @@ struct DayIn<'a> {
     target: f64,
     u: f64,
     a0: &'a [f64],
-    /// Neutral cumulative profile (no day modes): the initial plan of past days.
+    /// Neutral cumulative profile (no day modes): the plan of past days.
     a0n: &'a [f64],
     fan: &'a [[f64; 4]],
     pace: &'a Pace,
@@ -935,6 +944,8 @@ struct DayIn<'a> {
     /// Start of the day on which the user plans to use a weekly limit reset.
     planned_reset: Option<i64>,
     c_week: f64,
+    /// Limit resets already used in the window: time, meter before and after.
+    used: &'a [(i64, f64, f64)],
 }
 
 /// Median meter value at `t` from the fan (U before now).
@@ -956,6 +967,14 @@ fn day_plan(d: DayIn) -> Vec<DayPlan> {
     // the plan from now, and the same plan as it stood at the start of today
     let (xh, t0h) = (hours(d.now), hours(d.t0));
     let base = (d.cumd)(d.start);
+    // The meter at a past moment: what was consumed since the start, minus what the resets used
+    // by then gave back.
+    let meter_at = |t: i64| {
+        let back: f64 = d.used.iter().filter(|r| r.0 <= t).map(|r| (r.1 - r.2).max(0.0)).sum();
+        clampf((d.cumd)(t) - base - back, 0.0, 100.0)
+    };
+    let last_used = d.used.iter().map(|r| r.0).max();
+    let neutral = pace::Budget { a0: d.a0n, target: d.target, reset_h: None };
     let mut out = Vec::new();
     let mut s0 = d.start;
     let mut guard = 0;
@@ -970,13 +989,24 @@ fn day_plan(d: DayIn) -> Vec<DayPlan> {
         } else {
             "future"
         };
-        // past days keep the initial plan of the neutral rhythm: marking a day from today on
-        // must not move them
-        let (an, bn) = (pace::at(d.a0n, hours(s0)), pace::at(d.a0n, hours(s1)));
+        // Past days: what could be spent that morning, like today's budget, but at the neutral
+        // rhythm (marking a day from today on must not move them). A reset used that day gave
+        // back everything spent before it, then opened a new allowance.
+        let reset_used = d.used.iter().any(|r| r.0 >= s0 && r.0 < s1);
+        let past = || {
+            let (mut from, mut u, mut b) = (s0, meter_at(s0), 0.0);
+            for r in d.used.iter().filter(|r| r.0 >= s0 && r.0 < s1) {
+                b += (100.0 - u).max(0.0);
+                (from, u) = (r.0, r.2);
+            }
+            let rest = neutral.spend(hours(from), hours(s1), u);
+            (b + rest, u + rest)
+        };
+        let (past_budget, past_end) = if when == "past" { past() } else { (0.0, 0.0) };
         let actual = if when == "future" { 0.0 } else { ((d.cumd)(s1.min(d.now)) - (d.cumd)(s0)).max(0.0) };
         let (h0, h1) = (hours(s0), hours(s1));
         let budget = match when {
-            "past" => d.target * (bn - an),
+            "past" => past_budget,
             "today" => d.pace.today_spent_pts + d.pace.today_budget_pts,
             _ => (d.budget.spend(xh, h1, d.u) - d.budget.spend(xh, h0, d.u)).max(0.0),
         };
@@ -988,19 +1018,19 @@ fn day_plan(d: DayIn) -> Vec<DayPlan> {
         // the meter at the end of the day when the budgets are followed: it restarts from zero
         // at a planned reset
         let end_pct_budget = match when {
-            "past" => d.target * bn,
+            "past" => past_end,
             _ => d.budget.meter(xh, h1, d.u),
         };
         let (e_exp, end_exp) = match when {
-            "past" => (0.0, ((d.cumd)(s1) - base).max(0.0)),
+            "past" => (0.0, meter_at(s1)),
             _ => {
                 let from = s0.max(d.now);
                 let v1 = fan_p50(d.fan, s1, d.u);
                 ((v1 - fan_p50(d.fan, from, d.u)).max(0.0), v1)
             }
         };
-        // past days against the initial plan; today against what was planned at its start
-        // (this window's points only), and never "under" before the day is over
+        // past days against their budget, unless a reset wiped them since; today against what was
+        // planned at its start (this window's points only), and never "under" before the day is over
         let status = match when {
             "future" => "",
             "today" => {
@@ -1010,10 +1040,11 @@ fn day_plan(d: DayIn) -> Vec<DayPlan> {
                     "ok"
                 }
             }
+            _ if last_used.is_some_and(|r| s1 <= r) => "ok",
             _ => {
                 if actual > 1.15 * budget + 1.0 {
                     "over"
-                } else if actual < 0.6 * budget - 1.0 {
+                } else if actual < 0.6 * budget - 1.0 && day_mode(d.cal, s0, s1) != "away" {
                     "under"
                 } else {
                     "ok"
@@ -1034,6 +1065,7 @@ fn day_plan(d: DayIn) -> Vec<DayPlan> {
             end_pct_budget: r2(end_pct_budget),
             end_pct_expected: r2(end_exp),
             status: status.into(),
+            reset_used,
             planned_reset: d.planned_reset.is_some_and(|t| t >= s0 && t < s1) && when != "past",
             reset_gain_pts: if when == "past" { 0.0 } else { r2(grants::weekly_gain_day(d.a0, xh, d.u, d.c_week, h0, h1).gain) },
         });
@@ -1048,6 +1080,7 @@ fn none_mc(st: &State) -> Mc {
         p50: st.u,
         p90: st.u,
         p_hit: if st.u >= 100.0 { 1.0 } else { 0.0 },
+        p_block: if st.u >= 100.0 && st.w_h - st.x_h > forecast::late_h(st.w_h) { 1.0 } else { 0.0 },
         fan: vec![[st.x_h, st.u, st.u, st.u], [st.w_h, st.u, st.u, st.u]],
         ..Default::default()
     }
@@ -1181,7 +1214,8 @@ pub(crate) fn run(input: &EngineInput) -> EngineOutput {
     let slow_down = order.iter().any(|&i| {
         p.meters[i].long
             && lives[i].observed
-            && (lives[i].out.forecast.p_hit >= 0.2 || lives[i].out.forecast.p50 > target || lives[i].u >= 99.5)
+            && (matches!(lives[i].out.forecast.outcome.as_str(), "blocked" | "will_block" | "may_block")
+                || lives[i].out.forecast.p50 > target)
     });
     let (modes_out, h_eq) = modes::modes(&ModesIn {
         meters: mm,
@@ -1242,6 +1276,7 @@ pub(crate) fn run(input: &EngineInput) -> EngineOutput {
             forecast: &l.out.forecast,
             pace: &l.out.pace,
             days: &l.out.days,
+            reset: l.out.resets.iter().rev().find(|r| r.kind != "plan_change"),
             // Use of a scoped meter also counts against its parent: what it can still take
             // before the reset is capped by the room the parent will leave (in this meter's points).
             room_cap: m.parent.as_ref().and_then(|pk| p.meters.iter().position(|x| &x.key == pk)).map(|j| {

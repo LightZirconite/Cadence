@@ -5,7 +5,8 @@
 //! backtest scores it against the organic demand of each week. The remaining demand of every
 //! analog is weighted hour by hour by the user's day modes (6.10), after the analog itself was
 //! read at its normal rhythm (`Win::pts_a`: the modes declared over it undone). The intensity multiplier is a
-//! signed elasticity, damped before a full day and computed on winsorised hours (6.2);
+//! signed elasticity, damped before a full day and computed on winsorised hours (6.2); it only
+//! scales what the work asks for, never the part of the user that aims at the meter (6.2b).
 //! `from_parent` is the method "parent" of 6.9.
 //!
 //! When the last meter sample is older than `now`, `U` only adds the local cost since
@@ -39,10 +40,22 @@ pub(crate) struct HourW {
     pub lift: Vec<bool>,
 }
 
-/// Share of an away hour's missing points that a budget-driven user does not make up elsewhere.
-/// On the real history (several days declared away every week)
-/// the share of the remaining headroom finally used only went from about 0.9 to about 0.75.
-const AWAY_BUDGET_LOSS: f64 = 0.5;
+/// Share of an away hour's missing points that a budget-driven user does not make up elsewhere,
+/// as long as their own weeks do not say (see [`away_loss`]).
+const AWAY_LOSS_PRIOR: f64 = 0.5;
+/// Weeks of evidence that prior is worth.
+const AWAY_LOSS_K: f64 = 1.0;
+
+/// Pull of the 100 % line on a user who steers by the meter, in points: whatever the analog did,
+/// they spend at least a part `GOAL_PTS / (room_w + GOAL_PTS)` of what is left. It fades over the
+/// last day, when there is no time left to catch up.
+const GOAL_PTS: f64 = 6.0;
+
+/// Reaching 100 % this close to the reset blocks nobody: at that point the week is simply used
+/// up. Two hours for a weekly window, in proportion for a shorter one.
+pub(crate) fn late_h(w_h: f64) -> f64 {
+    (w_h / 84.0).clamp(0.0, 2.0)
+}
 
 impl HourW {
     pub fn neutral(&self) -> bool {
@@ -76,13 +89,13 @@ impl HourW {
 
     /// Weighted points of hour `j` in the budget term of the forecast (see [`fixed`]): a user
     /// who steers by the meter makes up on the other days for most of what an away day removes,
-    /// so an away hour only loses `AWAY_BUDGET_LOSS` of its distance to a normal hour.
-    pub fn eff_budget(&self, j: usize, pts: f64, mean_h: f64) -> f64 {
+    /// so an away hour only loses `loss` of its distance to a normal hour.
+    pub fn eff_budget(&self, j: usize, pts: f64, mean_h: f64, loss: f64) -> f64 {
         let w = self.at(j);
         if w >= 1.0 {
             return self.eff(j, pts, mean_h);
         }
-        pts * (1.0 - (1.0 - w) * AWAY_BUDGET_LOSS)
+        pts * (1.0 - (1.0 - w) * loss)
     }
 
     /// Weighted hours between the fractional hours `a` and `b` (`b - a` when every hour is normal).
@@ -155,6 +168,8 @@ pub(crate) struct State {
     /// How much the user steers by the meter (0 = demand-driven, 1 = budget-driven), from
     /// [`budgeting`]: the weight of the budget term in each analog's remaining demand ([`blend`]).
     pub budget_a: f64,
+    /// Share of an away hour that the budget term loses, from [`away_loss`].
+    pub away_loss: f64,
 }
 
 /// Share of the user's behaviour that follows the meter rather than the work: a user who ends
@@ -172,30 +187,74 @@ pub(crate) fn budgeting(c: &[Cand]) -> f64 {
     clampf(0.8 * near / full.len() as f64, 0.0, 0.8)
 }
 
-/// Remaining demand of one analog, seen from the current window (6.2b).
-///
-/// A share `a` of the user follows the meter and the rest follows the work:
-/// `(1 - a) * d + a * room * phi`. `d` is the analog's remaining demand weighted by the day modes
-/// (what the work would ask for). The budget term spends the fraction `phi` of the headroom left
-/// now (`room = 100 - U`) that the analog spent of the headroom it had at the same point
-/// (`room_w = cap - C_w`): `phi = b / room_w`, at most 1, with `b` the analog's remaining demand
-/// under the softened day weights of [`HourW::eff_budget`]. A week with a limit reset had more
-/// than one allowance: its cap counts what the reset gave back.
-///
-/// Without day modes `b = d`, and the expression is the previous
-/// `d * ((1 - a) + a * room / room_w)`. With them it no longer multiplies the headroom ratio by a
-/// demand that the away days had already removed: on the real history that forecast 30 % a week
-/// that ended at 88 %, a day after its start.
-fn blend(d: f64, b: f64, a: f64, room: f64, room_w: f64) -> f64 {
-    if a <= 0.0 {
-        return d;
+/// What the user's away days really cost their week, learned from the weeks that had some: how
+/// far below the other weeks they landed (below 100 % without two weeks to compare with), over
+/// the share of the week declared away. 0 = everything is made up on the other days, 1 = nothing
+/// is. Pulled towards [`AWAY_LOSS_PRIOR`] while few such weeks are known.
+pub(crate) fn away_loss(c: &[Cand]) -> f64 {
+    let landing = |w: &Win| clampf(w.demand - w.given_back, 0.0, 100.0);
+    let (mut away, mut plain) = (Vec::new(), Vec::new());
+    for w in c.iter().map(|c| c.w).filter(|w| w.complete && w.has_samples) {
+        if w.away_frac >= 1.0 / 7.0 - 1e-9 {
+            away.push((landing(w), w.away_frac));
+        } else {
+            plain.push(landing(w));
+        }
     }
-    let phi = clampf(b / room_w.max(5.0), 0.0, 1.0);
-    let v = (1.0 - a) * d + a * room.max(0.0) * phi;
-    if v.is_finite() {
-        v
-    } else {
-        d
+    if away.is_empty() {
+        return AWAY_LOSS_PRIOR;
+    }
+    let level = if plain.len() >= 2 { mean(&plain) } else { 100.0 };
+    let n = away.len() as f64;
+    let land = away.iter().map(|x| x.0).sum::<f64>() / n;
+    let frac = away.iter().map(|x| x.1).sum::<f64>() / n;
+    let seen = clampf(sdiv(1.0 - sdiv(land, level), frac), 0.0, 1.0);
+    (AWAY_LOSS_K * AWAY_LOSS_PRIOR + n * seen) / (AWAY_LOSS_K + n)
+}
+
+/// Remaining demand of one analog, seen from the current window (6.2b), in two parts: what the
+/// work asks for, and what a user who steers by the meter still wants to use.
+///
+/// They stay apart because the intensity multiplier only belongs to the first: a heavy start says
+/// that the work is heavy, not that a user aiming at 100 % will go past it. With one multiplier
+/// over both, a week that restarted from 0 on a limit reset was forecast at 109 %.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Rem {
+    pub work: f64,
+    pub budget: f64,
+}
+
+impl Rem {
+    /// Points still to come when the work part is scaled by `mult`.
+    pub fn at(self, mult: f64) -> f64 {
+        mult * self.work + self.budget
+    }
+}
+
+/// The user's aim, as one analog reads it (6.2b).
+struct Aim {
+    /// Share of the user that follows the meter ([`budgeting`]).
+    a: f64,
+    /// Headroom left now (`100 - U`).
+    room: f64,
+    /// Headroom the analog had at the same point (`100 + given back so far - C_w`).
+    room_w: f64,
+    /// Pull of the 100 % line ([`GOAL_PTS`]).
+    goal: f64,
+}
+
+impl Aim {
+    /// The work part is `(1 - a) * d`, with `d` the analog's remaining demand weighted by the day
+    /// modes. The budget part spends the fraction `phi` of the headroom left now that the analog
+    /// spent of its own: `a * room * phi`, `phi = (b + goal) / (room_w + goal)`, at most 1, with
+    /// `b` its remaining demand under the softened day weights of [`HourW::eff_budget`]. `done` =
+    /// how far along the remaining week `d` and `b` stand (1 = its end).
+    fn split(&self, d: f64, b: f64, done: f64) -> Rem {
+        if self.a <= 0.0 {
+            return Rem { work: d, budget: 0.0 };
+        }
+        let phi = clampf((b + self.goal * done) / (self.room_w.max(5.0) + self.goal), 0.0, 1.0);
+        Rem { work: (1.0 - self.a) * d, budget: self.a * self.room.max(0.0) * phi }
     }
 }
 
@@ -205,6 +264,8 @@ pub(crate) struct Mc {
     pub p50: f64,
     pub p90: f64,
     pub p_hit: f64,
+    /// Share of the draws that reach 100 more than [`late_h`] before the reset.
+    pub p_block: f64,
     /// Hours from the window start.
     pub hit_p50: Option<f64>,
     pub hit_p10: Option<f64>,
@@ -212,6 +273,8 @@ pub(crate) struct Mc {
     pub fan: Vec<[f64; 4]>,
     /// Sorted final demand of every draw (analog method only).
     pub finals: Vec<f64>,
+    /// Meter of every draw [`late_h`] before the end (analog method only).
+    pub early: Vec<f64>,
 }
 
 /// What one forecast origin knows about its analogs, whatever the hyper-parameters.
@@ -225,12 +288,12 @@ pub(crate) struct Fixed {
     /// `C_w`: organic demand by the same point of the week, minus what the meter has not shown yet.
     pub c: Vec<f64>,
     /// `R_w`: remaining organic demand, weighted by the day modes.
-    pub r: Vec<f64>,
+    pub r: Vec<Rem>,
     /// ln of the clipped intensity ratio `(D' + 1) / (C'_w + 1)`.
     lr: Vec<f64>,
     /// Weighted remaining demand by each hour boundary (index = hours from the window start);
     /// only filled for the live forecast.
-    pub rem: Vec<Vec<f64>>,
+    pub rem: Vec<Vec<Rem>>,
 }
 
 /// Points of an analog between hours `a` and `b` that its local cost does not explain.
@@ -314,6 +377,7 @@ pub(crate) fn fixed(c: &[Cand], st: &State, curves: bool) -> Fixed {
         .min(st.d.max(0.0));
     let j0 = st.x_h.max(0.0).floor() as usize;
     let frac = clampf(st.x_h - j0 as f64, 0.0, 1.0);
+    let goal = GOAL_PTS * clampf(hw.between(st.x_h, st.w_h) / 24.0, 0.0, 1.0);
     for cand in c {
         let w = cand.w;
         let mut reg = if st.two {
@@ -349,40 +413,41 @@ pub(crate) fn fixed(c: &[Cand], st: &State, curves: bool) -> Fixed {
         let n_h = w.pts_a.len();
         let cx = cum_at(&w.cum_a, &w.pts_a, st.x_h);
         let cw = (cx - unexplained(w, x_obs, st.x_h)).max(0.0);
-        // headroom now, and the headroom the analog had at the same point
-        let (a, room) = (st.budget_a, 100.0 - st.u);
-        let room_w = 100.0 + w.given_back.max(0.0) - cw;
-        let r = if neutral {
+        // A reset the analog had not used yet at this point was not part of its headroom.
+        let aim = Aim { a: st.budget_a, room: 100.0 - st.u, room_w: 100.0 + w.given_back_by(st.x_h) - cw, goal };
+        // remaining demand by each hour boundary, weighted by the day modes, and the same under
+        // the softened budget weights
+        let mut along: Vec<(f64, f64)> = Vec::new();
+        let tot = if neutral {
             if curves {
-                fx.rem.push(
-                    (0..=n_h)
-                        .map(|j| {
-                            let d = (w.cum_a[j] - cw).max(0.0);
-                            blend(d, d, a, room, room_w)
-                        })
-                        .collect(),
-                );
+                along = w.cum_a.iter().map(|v| (v - cw).max(0.0)).map(|d| (d, d)).collect();
             }
             let d = (w.organic_a - cw).max(0.0);
-            blend(d, d, a, room, room_w)
+            (d, d)
         } else {
             let mean_h = sdiv(w.organic_a, n_h as f64);
-            let mut rem = vec![0.0; n_h + 1];
-            // demand weighted by the day modes, and the same under the softened budget weights
-            let (mut acc, mut acc_b) = ((cx - cw).max(0.0), (cx - cw).max(0.0));
+            if curves {
+                along = vec![(0.0, 0.0); n_h + 1];
+            }
+            let mut acc = ((cx - cw).max(0.0), (cx - cw).max(0.0));
             for j in j0.min(n_h)..n_h {
                 let part = if j == j0 { 1.0 - frac } else { 1.0 };
-                acc += part * hw.eff(j, w.pts_a[j], mean_h);
-                acc_b += part * hw.eff_budget(j, w.pts_a[j], mean_h);
-                rem[j + 1] = blend(acc, acc_b, a, room, room_w);
+                acc.0 += part * hw.eff(j, w.pts_a[j], mean_h);
+                acc.1 += part * hw.eff_budget(j, w.pts_a[j], mean_h, st.away_loss);
+                if curves {
+                    along[j + 1] = acc;
+                }
             }
-            if curves {
-                fx.rem.push(rem);
-            }
-            blend(acc, acc_b, a, room, room_w)
+            acc
         };
+        if curves {
+            // the pull of the goal follows the analog's own hours, or the clock when it has none
+            let left = (n_h as f64 - st.x_h).max(1e-9);
+            let done = |j: usize, b: f64| if tot.1 > 1e-9 { b / tot.1 } else { (j as f64 - st.x_h) / left };
+            fx.rem.push(along.iter().enumerate().map(|(j, &(d, b))| aim.split(d, b, clampf(done(j, b), 0.0, 1.0))).collect());
+        }
         fx.c.push(cw);
-        fx.r.push(r);
+        fx.r.push(aim.split(tot.0, tot.1, 1.0));
         let c_r = (capped_cum(&w.pts_a, st.x_h, h_cap, hw) - (cx - cw)).max(0.0);
         fx.lr.push(clampf((d_r + 1.0) / (c_r + 1.0), 0.25, 4.0).ln());
     }
@@ -495,7 +560,7 @@ pub(crate) fn quick(fx: &Fixed, pk: &mut Picks, st: &State, hy: &Hyper, uz: &[(f
     if fx.r.is_empty() {
         return (st.u, st.u, st.u);
     }
-    let mr: Vec<f64> = mults(fx, lambda(pk.c_typ, st, hy), hy).iter().zip(&fx.r).map(|(m, r)| m * r).collect();
+    let mr: Vec<f64> = mults(fx, lambda(pk.c_typ, st, hy), hy).iter().zip(&fx.r).map(|(m, r)| r.at(*m)).collect();
     let s = sigma(st, pk.n_eff, hy);
     let key = s.to_bits();
     let gi = match pk.g.iter().position(|(k, _)| *k == key) {
@@ -518,16 +583,16 @@ pub(crate) fn analog(fx: &Fixed, w: &[f64], n_eff: f64, st: &State, hy: &Hyper, 
     let cumw = cumulative(w);
     let s = sigma(st, n_eff, hy);
     let mu = -s * s / 2.0;
-    // (candidate, g * mult) for each draw
+    // (candidate, g) for each draw
     let ds: Vec<(usize, f64)> = (0..n.max(1))
         .map(|_| {
             let (u, z) = (rng.f64(), rng.normal());
             let i = pick(&cumw, u);
-            (i, (mu + s * z).exp() * mult[i])
+            (i, (mu + s * z).exp())
         })
         .collect();
-    let mut f: Vec<f64> = ds.iter().map(|(i, gm)| st.u + gm * fx.r[*i]).collect();
-    let p_hit = if st.u >= 100.0 { 1.0 } else { f.iter().filter(|v| **v >= 100.0).count() as f64 / f.len() as f64 };
+    let mut f: Vec<f64> = ds.iter().map(|&(i, g)| st.u + g * fx.r[i].at(mult[i])).collect();
+    let p_hit = if st.u >= 100.0 { 1.0 } else { share_over(&f) };
     sort_f(&mut f);
     let mut out = Mc {
         p10: quantile_sorted(&f, 0.1),
@@ -538,29 +603,29 @@ pub(crate) fn analog(fx: &Fixed, w: &[f64], n_eff: f64, st: &State, hy: &Hyper, 
     };
     let n_h = fx.rem.first().map(|r| r.len().saturating_sub(1)).unwrap_or(0);
     let j0 = st.x_h.max(0.0).floor() as usize;
-    let val = |k: usize, gm: f64, j: usize| st.u + gm * fx.rem[k][j.min(n_h)];
+    let val = |k: usize, g: f64, j: usize| st.u + g * fx.rem[k][j.min(n_h)].at(mult[k]);
     // hit times
     if st.u >= 100.0 {
         out.hit_p50 = Some(st.x_h);
         out.hit_p10 = Some(st.x_h);
     } else {
         let mut hits: Vec<f64> = Vec::new();
-        for &(k, gm) in &ds {
-            if st.u + gm * fx.r[k] < 100.0 || j0 >= n_h {
+        for &(k, g) in &ds {
+            if st.u + g * fx.r[k].at(mult[k]) < 100.0 || j0 >= n_h {
                 continue;
             }
             let (mut lo, mut hi) = (j0 + 1, n_h);
             while lo < hi {
                 let mid = (lo + hi) / 2;
-                if val(k, gm, mid) >= 100.0 {
+                if val(k, g, mid) >= 100.0 {
                     hi = mid;
                 } else {
                     lo = mid + 1;
                 }
             }
             let j = lo;
-            let (pt, pv) = if j == j0 + 1 { (st.x_h, st.u) } else { ((j - 1) as f64, val(k, gm, j - 1)) };
-            let vj = val(k, gm, j);
+            let (pt, pv) = if j == j0 + 1 { (st.x_h, st.u) } else { ((j - 1) as f64, val(k, g, j - 1)) };
+            let vj = val(k, g, j);
             let t = if vj > pv { pt + (100.0 - pv) / (vj - pv) * (j as f64 - pt) } else { j as f64 };
             hits.push(clampf(t, st.x_h, st.w_h));
         }
@@ -570,12 +635,25 @@ pub(crate) fn analog(fx: &Fixed, w: &[f64], n_eff: f64, st: &State, hy: &Hyper, 
             out.hit_p10 = Some(quantile_sorted(&hits, 0.1));
         }
     }
+    // where each draw stands when reaching 100 stops mattering
+    let t = st.w_h - late_h(st.w_h);
+    if t > st.x_h && j0 < n_h {
+        let j = (t.floor() as usize).clamp(j0, n_h - 1);
+        out.early = ds
+            .iter()
+            .map(|&(k, g)| {
+                let (pt, pv) = if j == j0 { (st.x_h, st.u) } else { (j as f64, val(k, g, j)) };
+                pv + (val(k, g, j + 1) - pv) * clampf(sdiv(t - pt, (j + 1) as f64 - pt), 0.0, 1.0)
+            })
+            .collect();
+        out.p_block = if st.u >= 100.0 { 1.0 } else { share_over(&out.early) };
+    }
     // fan
     out.fan.push([st.x_h, st.u, st.u, st.u]);
     let mut col: Vec<f64> = vec![0.0; ds.len()];
     for j in (j0 + 1)..=n_h {
-        for (q, &(k, gm)) in ds.iter().enumerate() {
-            col[q] = val(k, gm, j);
+        for (q, &(k, g)) in ds.iter().enumerate() {
+            col[q] = val(k, g, j);
         }
         sort_f(&mut col);
         out.fan.push([j as f64, quantile_sorted(&col, 0.1), quantile_sorted(&col, 0.5), quantile_sorted(&col, 0.9)]);
@@ -588,6 +666,32 @@ pub(crate) fn analog(fx: &Fixed, w: &[f64], n_eff: f64, st: &State, hy: &Hyper, 
     tidy_fan(&mut out.fan, st.u);
     out.finals = f;
     out
+}
+
+/// `Forecast::outcome`: what the forecast means, `left_h` hours before the end of the window.
+pub(crate) fn outcome(method: &str, u: f64, p_hit: f64, p_block: f64, left_h: f64, w_h: f64) -> &'static str {
+    if u >= 99.5 {
+        if left_h > late_h(w_h) {
+            "blocked"
+        } else {
+            "full"
+        }
+    } else if method == "none" {
+        "unknown"
+    } else if p_block >= 0.5 {
+        "will_block"
+    } else if p_block >= 0.2 && left_h > w_h / 7.0 {
+        "may_block"
+    } else if p_hit >= 0.5 {
+        "full"
+    } else {
+        "room"
+    }
+}
+
+/// Share of the values at 100 or more.
+fn share_over(v: &[f64]) -> f64 {
+    sdiv(v.iter().filter(|x| **x >= 100.0).count() as f64, v.len() as f64)
 }
 
 /// First time a fan column reaches 100, interpolated between fan points.
@@ -619,6 +723,20 @@ pub(crate) fn from_parent(pm: &Mc, up: f64, us: f64, k: f64, x_h: f64, w_h: f64)
         let rem = out.p50 - us;
         let k90 = if rem > 1e-9 { (out.p90 - us) / rem } else { 1.0 };
         lognormal_hit(us, rem, k90)
+    };
+    let t = w_h - late_h(w_h);
+    out.p_block = if t <= x_h {
+        0.0
+    } else if us >= 100.0 {
+        1.0
+    } else if !pm.early.is_empty() {
+        pm.early.iter().filter(|f| proj(**f) >= 100.0).count() as f64 / pm.early.len() as f64
+    } else {
+        // no draws behind a "linear" parent: its median says how much of the rest comes by then
+        let by_t = pm.fan.iter().rev().find(|r| r[0] <= t).map(|r| r[2]).unwrap_or(up);
+        let rem = out.p50 - us;
+        let k90 = if rem > 1e-9 { (out.p90 - us) / rem } else { 1.0 };
+        lognormal_hit(us, rem * clampf(sdiv(by_t - up, pm.p50 - up), 0.0, 1.0), k90).min(out.p_hit)
     };
     out.fan = pm.fan.iter().map(|r| [r[0], proj(r[1]), proj(r[2]), proj(r[3])]).collect();
     if out.fan.is_empty() {
@@ -665,6 +783,16 @@ pub(crate) fn lognormal_hit(u: f64, rem: f64, k: f64) -> f64 {
     clampf(norm_cdf((rem.ln() - need.ln()) / sig), 0.0, 1.0)
 }
 
+/// Risk of reaching 100 more than [`late_h`] before the reset, for a remainder `rem` spread over
+/// the weighted hours left (methods without draws).
+pub(crate) fn linear_block(st: &State, rem: f64, k: f64) -> f64 {
+    let t = st.w_h - late_h(st.w_h);
+    if t <= st.x_h {
+        return 0.0;
+    }
+    lognormal_hit(st.u, rem * clampf(sdiv(st.hw.between(st.x_h, t), st.hw.between(st.x_h, st.w_h)), 0.0, 1.0), k)
+}
+
 /// Rule of three on the demand so far (spec 6.6). Elapsed and remaining time are counted in
 /// weighted hours (6.10): an away day ahead adds almost nothing, an intense one counts double.
 pub(crate) fn linear(st: &State) -> Mc {
@@ -679,6 +807,7 @@ pub(crate) fn linear(st: &State) -> Mc {
         p50: st.u + rem,
         p90: st.u + rem * k,
         p_hit: lognormal_hit(st.u, rem, k),
+        p_block: linear_block(st, rem, k),
         ..Default::default()
     };
     if st.u >= 100.0 {

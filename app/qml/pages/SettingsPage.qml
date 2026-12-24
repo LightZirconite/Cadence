@@ -135,7 +135,7 @@ Page {
             Repeater {
                 model: [
                     { k: "thresholds", l: qsTr("Seuils 80, 90, 95 et 100 %"), d: qsTr("Une fois par semaine et par seuil.") },
-                    { k: "p_hit", l: qsTr("Risque de toucher la limite"), d: qsTr("Quand la prévision passe au-dessus d'une chance sur deux.") },
+                    { k: "p_hit", l: qsTr("Risque d'être bloqué"), d: qsTr("Quand il y a plus d'une chance sur deux d'atteindre 100 % plus de 2 h avant le reset.") },
                     { k: "burst", l: qsTr("Consommation rapide"), d: qsTr("Plus de %1 en 10 minutes, avec la session responsable.").arg(Fmt.pts(pg.notify.burst_pts || 4)) },
                     { k: "reset_reminder", l: qsTr("Rappels avant le reset"), d: qsTr("24 h, 6 h et 2 h avant, s'il reste beaucoup à utiliser ; et quand un reset en réserve doit être utilisé ou va expirer.") },
                     { k: "reset_done", l: qsTr("Reset effectué"), d: qsTr("Quand le compteur repart de zéro : reset de la semaine, ou reset que tu as déclenché.") }

@@ -1428,7 +1428,7 @@ fn recent_runway_needs_a_full_day_inside_the_window() {
 fn recent_runway_sentence_only_when_it_differs_from_the_usual_rhythm() {
     let tz = crate::tz::Tz::new("Europe/Paris").0;
     let now = ANCHOR - 4 * 86_400;
-    let fc = Forecast { method: "analog".into(), p10: 90.0, p50: 120.0, p90: 150.0, p_hit: 0.8, hit_ts_p50: Some(now + 2 * 86_400), ..Default::default() };
+    let fc = Forecast { method: "analog".into(), p10: 90.0, p50: 120.0, p90: 150.0, p_hit: 0.8, p_block: 0.8, outcome: "will_block".into(), hit_ts_p50: Some(now + 2 * 86_400), ..Default::default() };
     let body = |usual: Option<f64>, recent: Option<f64>| {
         let pace = Pace { target_pct: 97.0, runway_days_usual: usual, runway_days_recent: recent, days_remaining: 4.0, ..Default::default() };
         let m = crate::advice::MeterAdv {
@@ -1443,6 +1443,7 @@ fn recent_runway_sentence_only_when_it_differs_from_the_usual_rhythm() {
             forecast: &fc,
             pace: &pace,
             days: &[],
+            reset: None,
             room_cap: None,
         };
         crate::advice::advise(&[m], &ModesOutput::default(), &tz, now, 4).body
@@ -1452,6 +1453,126 @@ fn recent_runway_sentence_only_when_it_differs_from_the_usual_rhythm() {
     assert!(body(None, Some(1.5)).contains("dernières 24"));
     assert!(!body(Some(2.0), None).contains("dernières 24"));
     assert!(!body(Some(2.0), Some(4.5)).contains("dernières 24"), "after the reset: not shown");
+}
+
+/// Reaching 100 % at the very end of the week is the goal, not an alarm: only being blocked
+/// earlier than that is one, and on the last day a point kept is a point lost.
+#[test]
+fn only_an_early_block_is_an_alarm() {
+    use crate::forecast::{late_h, outcome};
+    let of = |u, p_hit, p_block, left| outcome("analog", u, p_hit, p_block, left, 168.0);
+    assert_eq!(late_h(168.0), 2.0);
+    assert_eq!(of(48.0, 0.6, 0.1, 9.7), "full");
+    assert_eq!(of(48.0, 0.9, 0.7, 9.7), "will_block");
+    assert_eq!(of(48.0, 0.6, 0.3, 60.0), "may_block");
+    assert_eq!(of(48.0, 0.3, 0.3, 9.7), "room", "last day: keep using it");
+    assert_eq!(of(100.0, 1.0, 1.0, 1.5), "full");
+    assert_eq!(of(100.0, 1.0, 1.0, 3.0), "blocked");
+    assert_eq!(outcome("none", 10.0, 0.0, 0.0, 60.0, 168.0), "unknown");
+
+    let tz = crate::tz::Tz::new("Europe/Paris").0;
+    let now = ANCHOR - 9 * 3600;
+    let fc = Forecast {
+        method: "analog".into(),
+        p10: 80.0,
+        p50: 101.0,
+        p90: 106.0,
+        p_hit: 0.6,
+        p_block: 0.1,
+        outcome: "full".into(),
+        hit_ts_p50: Some(ANCHOR - 5000),
+        ..Default::default()
+    };
+    let pace = Pace { target_pct: 97.0, days_remaining: 0.4, throttle: Some(0.9), ..Default::default() };
+    let reset = ResetEvent { ts: now - 2 * 86_400, from_pct: 100.0, to_pct: 0.0, given_back_pts: 100.0, kind: "limit_reset".into() };
+    let m = crate::advice::MeterAdv {
+        key: "weekly_all",
+        label: "Hebdo",
+        observed: true,
+        weekly: true,
+        primary: true,
+        u: 48.0,
+        target: 97.0,
+        end: ANCHOR,
+        forecast: &fc,
+        pace: &pace,
+        days: &[],
+        reset: Some(&reset),
+        room_cap: None,
+    };
+    let a = crate::advice::advise(&[m], &ModesOutput::default(), &tz, now, 4);
+    assert_eq!((a.tone.as_str(), a.code.as_str()), ("ok", "full_use"), "{a:?}");
+    assert!(a.body.starts_with("Reset utilisé"), "the drop is explained: {}", a.body);
+    assert!(a.actions[0].contains("52 points") && !a.actions.iter().any(|x| x.contains("Réduis")), "{:?}", a.actions);
+}
+
+/// The live risk of being blocked never exceeds the chance of reaching 100, and vanishes over the
+/// last two hours of the week.
+#[test]
+fn the_block_risk_counts_only_the_time_that_matters() {
+    let hot = |h: f64, end: f64| run(&current_week(21, h, &ramp(900, 0.0, (h * 3600.0) as i64 - 60, end))).meters[0].forecast.clone();
+    let early = hot(60.0, 85.0);
+    assert!(early.p_hit > 0.5 && early.p_block > 0.5 && early.p_block <= early.p_hit, "{early:?}");
+    assert_eq!(early.outcome, "will_block");
+    let late = hot(166.5, 98.0);
+    assert_eq!(late.p_block, 0.0, "{late:?}");
+    assert!(["full", "room"].contains(&late.outcome.as_str()), "{late:?}");
+}
+
+#[test]
+fn away_days_cost_what_past_weeks_show() {
+    use crate::curve::Win;
+    use crate::forecast::{away_loss, Cand};
+    let (input, _) = synth(SynthConfig { seed: 7, weeks: 8, cap: false, mean_weekly: 60.0, ..Default::default() });
+    let p = crate::engine::prepare(&input);
+    let base = p.meters[0].wins.iter().find(|w| w.complete && w.has_samples).unwrap().clone();
+    let week = |landing: f64, away: f64| {
+        let mut w = base.clone();
+        (w.demand, w.given_back, w.away_frac) = (landing, 0.0, away);
+        w
+    };
+    let of = |ws: &[Win]| away_loss(&ws.iter().map(|w| Cand { w, age: 1.0 }).collect::<Vec<_>>());
+    let half = 0.5;
+    assert_eq!(of(&[]), 0.5, "nothing known: the prior");
+    assert_eq!(of(&[week(60.0, 0.0), week(62.0, 0.0)]), 0.5, "no away week yet");
+    // four away days each week and still 98 %: everything is made up
+    let made_up: Vec<Win> = (0..7).map(|_| week(98.0, half)).collect();
+    assert!(of(&made_up) < 0.12, "{}", of(&made_up));
+    // weeks that land at half of the usual level: nothing is
+    let mut lost: Vec<Win> = (0..5).map(|_| week(40.0, half)).collect();
+    lost.extend((0..5).map(|_| week(80.0, 0.0)));
+    assert!(of(&lost) > 0.85, "{}", of(&lost));
+    // a reset does not make a week land at 200 %
+    let mut r = week(198.0, half);
+    r.given_back = 100.0;
+    assert!((of(&[r]) - of(&[week(98.0, half)])).abs() < 1e-9);
+}
+
+/// A heavy start says that the work is heavy, not that a user who aims at 100 % will go past it.
+#[test]
+fn the_intensity_multiplier_leaves_the_budget_part_alone() {
+    let r = crate::forecast::Rem { work: 10.0, budget: 40.0 };
+    assert_eq!(r.at(1.0), 50.0);
+    assert_eq!(r.at(2.0), 60.0);
+}
+
+/// Weeks with a limit reset are scored too, from the reset on, against the meter that restarted.
+#[test]
+fn the_backtest_scores_a_reset_week_after_its_reset() {
+    let (input, _) = synth(SynthConfig { seed: 7, weeks: 8, cap: false, mean_weekly: 60.0, off_cycle_reset: Some((2, 80.0)), ..Default::default() });
+    let p = crate::engine::prepare(&input);
+    let m = &p.meters[0];
+    let k = m.wins.iter().position(|w| w.extra_resets > 0).expect("the week with the reset");
+    let w = &m.wins[k];
+    let pts = crate::backtest::points(&m.wins, &p.rfit, &[], m.w_s, p.hw, 1, &|_| Default::default());
+    let of: Vec<_> = pts.iter().filter(|x| x.k == k).collect();
+    assert!(!of.is_empty(), "the reset week is scored");
+    let at = w.resets.last().unwrap().0;
+    for x in of {
+        assert!(x.off as f64 >= at, "nothing is scored before the reset: {} h vs {at:.1} h", x.off);
+        assert!((x.st.d - x.st.u - w.given_back).abs() < 1.5 || x.st.u == 0.0, "the meter restarted: U {} D {}", x.st.u, x.st.d);
+        assert!((x.actual - (w.organic - w.given_back)).abs() < 1e-6);
+    }
 }
 
 #[test]
@@ -1475,6 +1596,7 @@ fn scoped_meter_room_is_capped_by_its_parent() {
         forecast: fc,
         pace: &pace,
         days: &[],
+        reset: None,
         room_cap,
     };
     let a = crate::advice::advise(
@@ -1546,6 +1668,7 @@ fn a_window_with_an_off_cycle_reset_weighs_half() {
         cal_away: false,
         hw: HourW::default(),
         budget_a: 0.0,
+        away_loss: 0.5,
     };
     let cands = [Cand { w: odd, age: 2.0 }, Cand { w: &plain, age: 2.0 }];
     let (w, _) = forecast::weights(&forecast::fixed(&cands, &st, false), &Hyper::default());
@@ -1708,6 +1831,35 @@ fn a_limit_reset_used_mid_week_is_followed() {
     assert!((m.demand_so_far - 80.0).abs() <= 2.5, "the week's demand keeps what was used before: {}", m.demand_so_far);
     assert!(m.pace.today_budget_pts > 5.0, "a fresh allowance leaves a budget: {}", m.pace.today_budget_pts);
     assert!(m.pace.ideal_now_pct < 40.0, "the ideal pace restarts at the reset: {}", m.pace.ideal_now_pct);
+}
+
+/// Five days after that reset: the days before it are judged on nothing (the reset gave everything
+/// back), the reset day had two allowances, the following ones share the new one, and the meter at
+/// the end of each day is the meter, not the week's demand.
+#[test]
+fn past_day_budgets_follow_a_reset_used() {
+    let h = 3600;
+    let mut pts = ramp(900, 0.0, 70 * h, 100.0);
+    pts.extend(ramp(70 * h + 600, 0.0, 150 * h - 60, 40.0));
+    let out = run(&current_week(12, 150.0, &pts));
+    check(&current_week(12, 150.0, &pts), &out);
+    let m = &out.meters[0];
+    let reset = m.resets[0].ts;
+    let past: Vec<&DayPlan> = m.days.iter().filter(|d| d.when == "past").collect();
+    let k = past.iter().position(|d| d.reset_used).expect("the day of the reset");
+    assert_eq!(m.days.iter().filter(|d| d.reset_used).count(), 1);
+    assert!(past[k].start <= reset && reset < past[k].end);
+    assert!(past[..k].iter().all(|d| d.status == "ok"), "{:?}", past[..k].iter().map(|d| &d.status).collect::<Vec<_>>());
+    let before = 100.0 - past[k - 1].end_pct_expected;
+    assert!(past[k].budget_pts >= before - 1.0, "what was left before the reset was free to use: {:?}", past[k]);
+    assert!(past[k].end_pct_expected < 30.0, "the meter restarted that day: {}", past[k].end_pct_expected);
+    let last = past.last().unwrap();
+    assert!((last.end_pct_expected - 40.0).abs() < 12.0, "the meter, not the 140 points of the week: {}", last.end_pct_expected);
+    // each morning's budget starts from the meter of that morning
+    for w in past[k..].windows(2) {
+        assert!((w[1].end_pct_budget - w[0].end_pct_expected - w[1].budget_pts).abs() < 0.1, "{w:?}");
+        assert!(w[1].end_pct_budget <= m.pace.target_pct + 0.1);
+    }
 }
 
 /// A scoped reset (Fable) gives back only the share spent on those models: the all-models
@@ -2006,16 +2158,23 @@ fn diag_backtest_points() {
         crate::engine::hour_weights(&input.calendar, ws, m.n_h, &p.tz, &input.config)
     });
     eprintln!("hyper {hy:?}");
+    // the same forecasts against the meter itself (what the user sees, never above 100)
+    let (mut n, mut mae, mut cover) = (0.0f64, 0.0, 0.0);
     for (pt, pr) in pts.iter().zip(crate::backtest::predict(&pts, &hy)) {
         let w = &m.wins[pt.k];
         let l = crate::tz::civil(w.start);
+        let end = (w.demand - w.given_back).clamp(0.0, 100.0);
+        n += 1.0;
+        mae += (pr.1.min(100.0) - end).abs();
+        cover += f64::from(u8::from(pr.0 <= end + 1e-9 && pr.2.max(pr.0) >= end - 1e-9));
         eprintln!(
-            "win {:02}-{:02} off {:>3}h known {:>5.1} budget_a {:.2} | p10 {:>5.1} p50 {:>5.1} p90 {:>5.1} | actual {:>5.1} err {:>+6.1} | lin {:>6.1} typ {:>5.1} | C {:?} R {:?}",
-            l.month, l.mday, pt.off, pt.st.d, pt.st.budget_a, pr.0, pr.1, pr.2, pt.actual, pr.1 - pt.actual, pt.lin, pt.typ,
+            "win {:02}-{:02} off {:>3}h known {:>5.1} budget_a {:.2} away_loss {:.2} | p10 {:>5.1} p50 {:>5.1} p90 {:>5.1} | actual {:>5.1} meter {:>5.1} err {:>+6.1} | lin {:>6.1} typ {:>5.1} | C {:?} R {:?}",
+            l.month, l.mday, pt.off, pt.st.d, pt.st.budget_a, pt.st.away_loss, pr.0, pr.1, pr.2, pt.actual, end, pr.1 - pt.actual, pt.lin, pt.typ,
             pt.fx.c.iter().map(|x| x.round()).collect::<Vec<_>>(),
-            pt.fx.r.iter().map(|x| x.round()).collect::<Vec<_>>()
+            pt.fx.r.iter().map(|x| x.at(1.0).round()).collect::<Vec<_>>()
         );
     }
+    eprintln!("meter: {n} forecasts, mean error {:.2}, 80 % band {:.2}", mae / n, cover / n);
 }
 
 /// A meter that went unread for three weeks (the Fable meter while the mod could not see it):

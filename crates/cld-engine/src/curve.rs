@@ -367,6 +367,10 @@ pub(crate) struct Win {
     pub extra_resets: u32,
     /// Points given back by the resets inside the window (`from - to` of each).
     pub given_back: f64,
+    /// The same resets one by one: hours from the window start, points given back.
+    pub resets: Vec<(f64, f64)>,
+    /// Share of the window's hours the user declared away.
+    pub away_frac: f64,
     pub capped: bool,
     pub observed_frac: f64,
     /// Hours between the last reading inside the window and its end (infinite without one):
@@ -573,7 +577,14 @@ pub(crate) fn build_window(c: &WinCtx, start: i64) -> Win {
         .fold(0.0, f64::max);
     let inside = |t: i64| t > start + 1800 && t < end - 1800 && t <= now;
     let extra_resets = c.tl.resets.iter().filter(|r| inside(**r)).count() as u32;
-    let given_back: f64 = c.tl.events.iter().filter(|e| inside(e.ts)).map(|e| (e.from - e.to).max(0.0)).sum();
+    let resets: Vec<(f64, f64)> = c
+        .tl
+        .events
+        .iter()
+        .filter(|e| inside(e.ts))
+        .map(|e| ((e.ts - start) as f64 / HOUR as f64, (e.from - e.to).max(0.0)))
+        .collect();
+    let given_back: f64 = resets.iter().map(|r| r.1).sum();
     let capped_hours = capped_s as f64 / HOUR as f64;
     let cost: f64 = cost_fam.iter().sum();
     let has_samples = !samples.is_empty();
@@ -602,6 +613,8 @@ pub(crate) fn build_window(c: &WinCtx, start: i64) -> Win {
         peak,
         extra_resets,
         given_back,
+        resets,
+        away_frac: 0.0,
         capped: capped_hours >= 1.0,
         observed_frac,
         tail_gap_h,
@@ -618,6 +631,12 @@ pub(crate) fn build_window(c: &WinCtx, start: i64) -> Win {
 }
 
 impl Win {
+    /// Points given back by the limit resets used in the first `x_h` hours of the window. The
+    /// meter at that moment is the demand so far minus this.
+    pub fn given_back_by(&self, x_h: f64) -> f64 {
+        self.resets.iter().filter(|r| r.0 <= x_h).map(|r| r.1).sum()
+    }
+
     /// Normal-rhythm equivalent of a past window used as an analog (section 6.10). `cover[j]` =
     /// (away, intense) fractions of hour `j` declared by the calendar, `fi` the intense factor,
     /// `shape[j]` the blended habitual shape of the window's hours. An hour more than half away

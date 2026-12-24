@@ -44,10 +44,10 @@ async function detectLang($: EngineInterface): Promise<Lang> {
   try {
     const explicit = parseLang(await $.env.get('CADENCE_LANG'))
     if (explicit) return explicit
-    for (const name of ['LC_ALL', 'LC_MESSAGES', 'LANG']) {
-      const v = await $.env.get(name)
-      if (v) return parseLang(v) === 'fr' ? 'fr' : 'en'
-    }
+    // One literal name per call: Claude Code refuses to load a module that computes the name of
+    // a variable it reads (seen with 2.1.350), and the whole mod then goes silent.
+    const v = (await $.env.get('LC_ALL')) || (await $.env.get('LC_MESSAGES')) || (await $.env.get('LANG'))
+    if (v) return parseLang(v) === 'fr' ? 'fr' : 'en'
   } catch {
     /* keep the default */
   }
@@ -80,7 +80,8 @@ const STR = {
     oldReading: ' (mesure ancienne)',
     range: (lo: number, hi: number) => `fourchette ${lo} à ${hi} %`,
     resetIn: (d: string) => ` · reset dans ${d}`,
-    hit: (when: string, risk: number) => `100 % atteint ${when} (${risk} % de risque)`,
+    hit: (when: string, risk: number) => `100 % atteint ${when} (${risk} % de risque d'être bloqué)`,
+    full: (when: string) => `100 % atteint ${when}, juste avant le reset`,
     tightModes: 'Modes à la limite',
     possibleModes: 'Modes possibles',
     ofSession: 'de session',
@@ -109,7 +110,8 @@ const STR = {
     oldReading: ' (old reading)',
     range: (lo: number, hi: number) => `range ${lo} to ${hi}%`,
     resetIn: (d: string) => ` · resets in ${d}`,
-    hit: (when: string, risk: number) => `100% reached ${when} (${risk}% risk)`,
+    hit: (when: string, risk: number) => `100% reached ${when} (${risk}% risk of being blocked)`,
+    full: (when: string) => `100% reached ${when}, right before the reset`,
     tightModes: 'Modes at the limit',
     possibleModes: 'Possible modes',
     ofSession: 'of session',
@@ -149,7 +151,7 @@ type EngMeter = {
   used_pct_est?: Num
   estimated?: boolean
   stale?: boolean
-  forecast?: { p10?: Num; p50?: Num; p90?: Num; p_hit?: Num; hit_ts_p50?: Num }
+  forecast?: { p10?: Num; p50?: Num; p90?: Num; p_hit?: Num; p_block?: Num; outcome?: string; hit_ts_p50?: Num }
   pace?: { target_pct?: Num }
   series?: { actual?: number[][]; ideal?: number[][]; fan?: number[][] }
 }
@@ -294,7 +296,9 @@ function chartSvg(m: EngMeter, nowS: number): string | null {
 
 function meterRow(m: EngMeter, nowS: number): MeterRow {
   const f = m.forecast ?? {}
-  const pHit = num(f.p_hit)
+  // Reaching 100 % right before the reset ("full") blocks nobody: only an earlier hit is a warning.
+  const risk = num(f.p_block, num(f.p_hit))
+  const full = f.outcome === 'full'
   const hit = f.hit_ts_p50
   return {
     key: m.key ?? '',
@@ -303,9 +307,10 @@ function meterRow(m: EngMeter, nowS: number): MeterRow {
     p10: num(f.p10),
     p50: num(f.p50),
     p90: num(f.p90),
-    pHit,
+    risk,
+    full,
     resetIn: m.window_end ? duration(num(m.window_end) - nowS) : '',
-    hitText: pHit >= 0.2 && typeof hit === 'number' ? whenText(hit) : null,
+    hitText: (full || risk >= 0.2) && typeof hit === 'number' ? whenText(hit) : null,
     estimated: m.estimated === true,
     stale: m.stale === true,
   }
@@ -799,8 +804,8 @@ export const register: Register = on => {
               {str().range(Math.round(m.p10), Math.round(m.p90))}{m.resetIn ? str().resetIn(m.resetIn) : ''}
             </Text>
             {m.hitText ? (
-              <Text color={m.pHit >= 0.5 ? 'error' : 'warning'}>
-                {str().hit(m.hitText, Math.round(m.pHit * 100))}
+              <Text color={m.full ? 'success' : m.risk >= 0.5 ? 'error' : 'warning'}>
+                {m.full ? str().full(m.hitText) : str().hit(m.hitText, Math.round(m.risk * 100))}
               </Text>
             ) : null}
           </Box>

@@ -54,6 +54,17 @@ function cutAtResets(series, resets, extend) {
     return out.filter(q => q.length > 0)
 }
 
+// What a forecast means for the user (`Forecast.outcome`): only "blocked", "will_block" and
+// "may_block" are warnings; "full" is 100 % reached right before the reset, the best week there
+// is. A dashboard written before that field existed falls back on the chance of reaching 100 %.
+function outcome(f) {
+    if (!f) return "unknown"
+    if (f.outcome) return f.outcome
+    return f.p_hit >= 0.5 ? "will_block" : (f.p_hit >= 0.2 ? "may_block" : "room")
+}
+function blocks(f) { const o = outcome(f); return o === "blocked" || o === "will_block" }
+function blockRisk(f) { return !f ? 0 : (f.p_block !== undefined ? f.p_block : f.p_hit || 0) }
+
 // Vertical mark of a reset between y0 and y1, with its label (one string per line) beside it,
 // on the side that has room.
 function resetMark(ctx, x, y0, y1, right, lines, color, halo) {

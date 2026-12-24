@@ -342,6 +342,20 @@ class Gen:
             sigma = max(1.5, (p90 - p10) / 2.563)
             p_hit = 0.5 * (1 + math.erf((p50 - 100) / sigma / math.sqrt(2)))
             p_hit = 0.0 if p_hit < 0.005 else min(1.0, p_hit)
+        # Being blocked = reaching 100 more than 2 h before the reset; same verdict as the engine
+        # (forecast.rs, `outcome`).
+        left_h = (WINDOW_END - self.now) / H
+        p_block = p_hit * 0.97 if left_h > 2 else 0.0
+        if used_est >= 99.5:
+            outcome = "blocked" if left_h > 2 else "full"
+        elif self.first_run:
+            outcome = "unknown"
+        elif p_block >= 0.5:
+            outcome = "will_block"
+        elif p_block >= 0.2 and left_h > 24:
+            outcome = "may_block"
+        else:
+            outcome = "full" if p_hit >= 0.5 else "room"
         method = "none" if self.first_run else "analog"
         if key != "weekly_all" and p["fable_est"] and not self.first_run:
             # a scoped meter without history of its own: projected from the weekly meter's forecast
@@ -492,6 +506,8 @@ class Gen:
                 "p50": r1(p50),
                 "p90": r1(p90),
                 "p_hit": r2(p_hit),
+                "p_block": r2(p_block),
+                "outcome": outcome,
                 "hit_ts_p50": hit50,
                 "hit_ts_p10": hit10,
                 "waste_pts_p50": r1(max(0.0, 100 - p50)),
@@ -540,9 +556,8 @@ class Gen:
     def day_plan(self, pts, ratio, used_est, p50, today_budget, target_pct, left0, planned_today) -> list[dict]:
         """One entry per local day (rollover at 4 h) from the window start to the reset."""
         prof = self.prof
-        # Past days keep their initial plan (contract): in a canned `day-set` answer, the plan of
-        # the scenario before the day was changed.
-        past_prof = self.profile(self.day_modes0)
+        # Past days ignore the day modes (contract): marking a day never moves one that is over.
+        rhythm = self.rh    # the usual rhythm, without the day modes
         bounds = [WINDOW_START]
         t = self.day_start
         while t > WINDOW_START:
@@ -567,9 +582,10 @@ class Gen:
             label = WEEKDAYS_SHORT[local_parts(a - 4 * H)[0]] + " " + str(self.day_key(a))
             actual = (self.cumulative_at(pts, min(b, self.now)) - self.cumulative_at(pts, a)) * ratio if a < self.now else 0.0
             if i < today_idx:
-                # past days: the initial plan, and what was really consumed
+                # past days: what could be spent that morning, and what was really consumed
                 when = "past"
-                budget = planned = target_pct * self.share(past_prof, a, b) / sum(past_prof)
+                used_then = self.cumulative_at(pts, a) * ratio
+                budget = planned = max(0.0, target_pct - used_then) * self.share(rhythm, a, b) / (self.share(rhythm, a, WINDOW_END) or 1.0)
                 expected = actual
             elif i == today_idx:
                 when, budget, planned = "today", spent_today + today_budget, planned_today
@@ -579,18 +595,20 @@ class Gen:
                 budget = left_for_future * self.share(prof, a, b) / fut_w
                 planned = left0 * self.share(prof, a, b) / plan_w
                 expected = exp_total * self.share(prof, a, b) / rest_w
-            # same rules as the engine, with one point of tolerance. Past days: actual against the
-            # initial plan. Today: against what was planned at its start, never "under" before
+            # same rules as the engine, with one point of tolerance. Past days: actual against
+            # that budget. Today: against what was planned at its start, never "under" before
             # the day is over.
             status = ""
             if when == "past":
                 status = "over" if actual > 1.15 * budget + 1.0 else ("under" if actual < 0.6 * budget - 1.0 else "ok")
+                if status == "under" and self.day_modes.get(self.day_key(a)) == "away":
+                    status = "ok"
             elif when == "today":
                 status = "over" if actual > 1.15 * planned + 1.0 else "ok"
             out.append({"start": a, "end": b, "label": label, "when": when,
                         "mode": self.day_modes.get(self.day_key(a), "normal"),
                         "actual_pts": r1(actual), "budget_pts": r1(budget), "planned_pts": r1(planned),
-                        "expected_pts": r1(expected), "status": status,
+                        "expected_pts": r1(expected), "status": status, "reset_used": False,
                         "_e": expected, "_b": budget, "_a": actual,
                         # what a weekly limit reset used at the start of that day would add, with
                         # the engine's capacity formula (grants.rs) and a capacity of 160 a week
@@ -600,9 +618,9 @@ class Gen:
         used_b = used_e = 0.0
         for d in out:
             if d["when"] == "past":
+                d["end_pct_budget"] = r1(min(used_b + d["_b"], 100.0))
                 used_b += d["_a"]
-                d["end_pct_budget"] = r1(min(used_b, 100.0))
-                d["end_pct_expected"] = d["end_pct_budget"]
+                d["end_pct_expected"] = r1(min(used_b, 100.0))
             elif d["when"] == "today":
                 used_b = used_est + today_budget
                 used_e = used_est + d["_e"]
@@ -844,9 +862,9 @@ class Gen:
         if self.day_modes == self.day_modes0 or base in ("no_data", "burn_before_reset"):
             return base
         f = m["forecast"]
-        if f["p_hit"] >= 0.5:
+        if f["outcome"] == "will_block":
             return "will_hit"
-        if f["p_hit"] >= 0.2:
+        if f["outcome"] == "may_block":
             return "may_hit"
         return "under_use" if f["waste_pts_p50"] >= 15 else "on_track"
 
@@ -956,10 +974,10 @@ class Gen:
                     "actions": acts(f"Mode conseillé : {rec_label}")}
         if code == "may_hit":
             return {"tone": "warn", "code": code, "meter": "weekly_all",
-                    "title": "Tu pourrais atteindre la limite",
+                    "title": f"Risque d'être bloqué : {fr_num(f['p_block'] * 100)} %",
                     "body": f"Projection : {fr_pct(f['p50'])} en fin de semaine (entre {fr_pct(f['p10'])} "
-                            f"et {fr_pct(f['p90'])}), soit {fr_num(f['p_hit'] * 100)} % de risque "
-                            "d'atteindre 100 % avant le reset.",
+                            f"et {fr_pct(f['p90'])}), soit {fr_num(f['p_block'] * 100)} % de risque "
+                            "d'être bloqué avant le reset.",
                     "actions": acts(f"Mode conseillé : {rec_label}")}
         if code == "will_hit":
             hit = f["hit_ts_p50"]
@@ -983,9 +1001,9 @@ class Gen:
             u = m["used_pct_est"]
             need = (97 - u) / ((WINDOW_END - self.now) / H)
             return {"tone": "opportunity", "code": code, "meter": "weekly_all",
-                    "title": f"{fr_num(f['waste_pts_p50'])} points à utiliser avant {reset_abs}",
-                    "body": f"Il reste {fr_num(100 - u)} % et tu n'en consommeras qu'environ "
-                            f"{fr_num(f['p50'] - u)} à ton rythme. Ce qui reste est perdu au reset.",
+                    "title": f"{fr_num(100 - u)} points à utiliser avant {reset_abs}",
+                    "body": f"À ton rythme tu en utiliserais environ {fr_num(f['p50'] - u)} : "
+                            f"{fr_num(f['waste_pts_p50'])} seraient perdus au reset. Vise 100 %.",
                     "actions": [f"Il faut environ {fr_num(need, 1)} points par heure : 2 sessions "
                                 f"Fable · effort max en parallèle jusqu'au reset"]}
         return {"tone": "info", "code": "no_data", "meter": "weekly_all",

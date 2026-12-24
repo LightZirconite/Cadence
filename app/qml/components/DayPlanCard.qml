@@ -52,6 +52,13 @@ Card {
         const l = ((meter || {}).resets || []).filter(r => r.kind !== "plan_change")
         return l.length ? l[l.length - 1] : null
     }
+    // Spent today on the current allowance: what came before a reset used today is given back.
+    readonly property real todaySpent: {
+        const p = meter ? meter.pace || {} : {}
+        if (p.today_spent_pts !== undefined) return p.today_spent_pts
+        const t = days.find(d => d.when === "today")
+        return t ? t.actual_pts : 0
+    }
     // Declaring a first reset from here (the full list lives in the settings).
     property bool declaring: false
     property int addId: -1
@@ -115,7 +122,7 @@ Card {
 
     title: qsTr("Plan de la semaine")
     subtitle: qsTr("Ce que tu peux dépenser chaque jour pour finir la semaine à %1 · 1 point = 1 % du quota de la semaine").arg(Fmt.pct(target))
-    info: qsTr("Chaque jour reçoit une part de ce qu'il reste, selon tes heures habituelles. Jours passés : ce que tu as consommé contre le plan. Aujourd'hui : dépensé, sur ce qui était prévu ce matin. Jours suivants : leur budget et le niveau du compteur en fin de journée si tu le respectes. Les jours où tu travailles d'habitude reçoivent plus. Le plan s'adapte : si tu dépenses plus aujourd'hui, les jours suivants baissent (« 9,0 → 8,0 »), et inversement.")
+    info: qsTr("Chaque jour reçoit une part de ce qu'il reste, selon tes heures habituelles. Jours passés : ce que tu as consommé, contre ce que tu pouvais dépenser ce matin-là. Un reset utilisé efface ce qui précède : le compteur repart de zéro et le plan aussi. Aujourd'hui : dépensé, sur ce qui était prévu ce matin. Jours suivants : leur budget et le niveau du compteur en fin de journée si tu le respectes. Les jours où tu travailles d'habitude reçoivent plus. Le plan s'adapte : si tu dépenses plus aujourd'hui, les jours suivants baissent (« 9,0 → 8,0 »), et inversement.")
 
     component ModeSwitch: Rectangle {
         id: sw
@@ -202,6 +209,7 @@ Card {
                     // the limit reset planned on this day, if any (the requested state while it is sent)
                     readonly property var grant: plan.grantOn(dd)
                     readonly property bool reset: pending && plan.pendingReset.length > 0 ? plan.pendingReset === "on" : !!grant
+                    readonly property bool resetUsed: !!dd.reset_used
                     readonly property real planned: dd.planned_pts !== undefined ? dd.planned_pts : dd.budget_pts
                     readonly property bool moved: plan.planMoved && !past && !today
                                                   && Fmt.num(planned, 1) !== Fmt.num(dd.budget_pts, 1)
@@ -225,12 +233,14 @@ Card {
                             const pts = v => qsTr("%1\u00a0pts").arg(Fmt.num(v, 1))   // one decimal, like the card
                             const name = Fmt.dayLong(plan.dayTs(d)).split(" ")[0]
                             const Name = name.charAt(0).toUpperCase() + name.slice(1)
+                            const used = dc.resetUsed && plan.usedReset
+                                         ? "\n" + qsTr("Reset utilisé à %1 : le compteur est reparti de %2.").arg(Fmt.time(plan.usedReset.ts)).arg(Fmt.pct(plan.usedReset.to_pct)) : ""
                             if (dc.past)
                                 return qsTr("%1 : %2 consommés pour %3 prévus. Compteur en fin de journée : %4.")
-                                    .arg(Name).arg(pts(d.actual_pts)).arg(pts(d.budget_pts)).arg(Fmt.pct(d.end_pct_expected))
+                                    .arg(Name).arg(pts(d.actual_pts)).arg(pts(d.budget_pts)).arg(Fmt.pct(d.end_pct_expected)) + used
                             if (dc.today)
                                 return qsTr("Aujourd'hui : %1 dépensés sur %2 prévus ce matin. Tu peux encore dépenser %3 d'ici la fin de la journée en restant sur la cible ; le compteur serait alors à %4.")
-                                    .arg(pts(d.actual_pts)).arg(pts(dc.planned)).arg(pts(plan.todayLeft)).arg(Fmt.pct(d.end_pct_budget))
+                                    .arg(pts(plan.todaySpent)).arg(pts(dc.planned)).arg(pts(plan.todayLeft)).arg(Fmt.pct(d.end_pct_budget)) + used
                             let s = qsTr("%1 : budget de %2").arg(Name).arg(pts(d.budget_pts))
                             if (dc.grant) s = qsTr("%1 : reset prévu ce matin-là, le compteur repart de zéro. Budget de %2").arg(Name).arg(pts(d.budget_pts))
                             if (dc.moved) s += qsTr(" (%1 prévus ce matin)").arg(pts(dc.planned))
@@ -260,16 +270,16 @@ Card {
                             Text {
                                 anchors.right: parent.right
                                 anchors.baseline: dayName.baseline
-                                visible: (dc.intense || dc.reset) && dayName.implicitWidth + implicitWidth + 6 <= parent.width
-                                text: dc.reset ? qsTr("reset") : qsTr("à fond")
-                                color: dc.reset ? Theme.accent : Theme.opportunity
+                                visible: (dc.intense || dc.reset || dc.resetUsed) && dayName.implicitWidth + implicitWidth + 6 <= parent.width
+                                text: dc.reset || dc.resetUsed ? qsTr("reset") : qsTr("à fond")
+                                color: dc.reset || dc.resetUsed ? Theme.accent : Theme.opportunity
                                 font.pixelSize: Theme.fsMicro
                                 font.weight: Font.DemiBold
                             }
                         }
                         Text {
                             text: dc.away && !dc.past && !dc.today ? qsTr("Absent")
-                                : qsTr("%1 pts").arg(Fmt.num(dc.today || dc.past ? dc.dd.actual_pts : dc.dd.budget_pts, 1))
+                                : qsTr("%1 pts").arg(Fmt.num(dc.today ? plan.todaySpent : dc.past ? dc.dd.actual_pts : dc.dd.budget_pts, 1))
                             color: Theme.text
                             font.pixelSize: 20
                             font.weight: Font.DemiBold

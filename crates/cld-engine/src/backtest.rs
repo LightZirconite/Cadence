@@ -6,9 +6,11 @@
 //! half of the week still reads the meter at the end, and the sum of the points between two
 //! readings is exact whatever happened in between. (The first rule asked for half of the hours
 //! covered and scored none of the real weeks, measured at a third.) Windows capped at 100 (their
-//! true demand is unknown) or with a limit reset inside (their meter and their demand differ,
-//! the target would be ambiguous) are not evaluated but still serve as analogs. The demand known at a checkpoint only uses samples up to the checkpoint
-//! (plus the local estimate after the last one). The target is the window's organic demand (see forecast.rs). `tune()` keeps the
+//! true demand is unknown) are not evaluated but still serve as analogs. A window with a limit
+//! reset inside is scored after its last reset, on the meter that restarted: what happens to a
+//! week after a reset is what the user looks at most, and nothing measured it before. The demand
+//! known at a checkpoint only uses samples up to the checkpoint (plus the local estimate after
+//! the last one). The target is the window's organic demand (see forecast.rs). `tune()` keeps the
 //! default hyper-parameters unless a grid point improves the loss by at least 2 %, so that a
 //! handful of windows cannot push the model to an extreme corner of the grid.
 //!
@@ -53,7 +55,7 @@ pub(crate) fn points(
     let mut out = Vec::new();
     for i in 1..wins.len() {
         let w = &wins[i];
-        if !w.complete || !w.has_samples || w.tail_gap_h > TAIL_GAP_H || w.capped || w.extra_resets > 0 {
+        if !w.complete || !w.has_samples || w.tail_gap_h > TAIL_GAP_H || w.capped {
             continue;
         }
         let earlier: Vec<usize> = ((i + 1)..wins.len())
@@ -72,6 +74,11 @@ pub(crate) fn points(
             if x_h >= w_h {
                 continue;
             }
+            // the end of a week is only known after its last limit reset
+            if w.resets.iter().any(|r| r.0 > x_h) {
+                continue;
+            }
+            let back = w.given_back_by(x_h);
             let t = w.start + off as i64 * 3600;
             let ef = x_h / w_h;
             let d = w.demand_known_at(t);
@@ -84,7 +91,7 @@ pub(crate) fn points(
                 x_h,
                 x_obs,
                 w_h,
-                u: d,
+                u: (d - back).max(0.0),
                 d,
                 pts_now,
                 daily_now: w.daily[..nd].to_vec(),
@@ -94,6 +101,7 @@ pub(crate) fn points(
                 cal_away: post.cal_away,
                 hw: modes.clone(),
                 budget_a: forecast::budgeting(&cands),
+                away_loss: forecast::away_loss(&cands),
             };
             let mut rng = Rng::new(mix_seed(seed, (i as u64) << 16 | off as u64));
             let uz: Vec<(f64, f64)> = (0..DRAWS).map(|_| (rng.f64(), rng.normal())).collect();
@@ -102,9 +110,9 @@ pub(crate) fn points(
                 off,
                 fx: forecast::fixed(&cands, &st, false),
                 st,
-                actual: w.organic,
-                lin: sdiv(d, ef),
-                typ,
+                actual: (w.organic - back).max(0.0),
+                lin: sdiv(d, ef) - back,
+                typ: typ.max(d) - back,
                 uz,
             });
         }

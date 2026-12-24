@@ -21,9 +21,12 @@ Item {
     readonly property var dayStarts: Fmt.dayStarts(t0, t1)
     readonly property real padL: 48
     readonly property real padR: 14
-    readonly property real padT: 22
+    // two rows of labels above the 100 % line when the moment of reaching it is shown
+    readonly property var fc: meter.forecast || ({})
+    readonly property bool blocks: C.blocks(fc)
+    readonly property real padT: fc.hit_ts_p50 ? 36 : 22
     readonly property real padB: 30
-    // The meter stops at 100 %: the chart does too (a forecast above it means "bloqué").
+    // The meter stops at 100 %: the chart does too.
     readonly property real yMax: 105
     // highest fan value, which may lie above the clipped axis
     readonly property real fanMax: {
@@ -112,12 +115,12 @@ Item {
                 ctx.closePath()
                 ctx.fill()
                 line(fan, C.css(chart.fcColor, 0.95), 2, [6, 4], 2)
-                // end label: where the week lands
+                // end label: where the week lands (the moment of reaching 100 % says it otherwise)
                 const lastF = fan[fan.length - 1]
-                const p50 = (chart.meter.forecast || {}).p50
-                if (p50 !== undefined) {
+                const p50 = chart.fc.p50
+                if (p50 !== undefined && !chart.fc.hit_ts_p50) {
                     ctx.font = "600 11px Inter"
-                    const txt = p50 >= 100 ? qsTr("bloqué") : "\u2248 " + Fmt.pct(p50)
+                    const txt = "\u2248 " + Fmt.pct(Math.min(p50, 100))
                     ctx.textAlign = "right"
                     ctx.lineWidth = 3.5
                     ctx.strokeStyle = C.css(Theme.surface, 0.9)
@@ -154,7 +157,7 @@ Item {
                 ctx.beginPath(); ctx.moveTo(xn, top - 4); ctx.lineTo(xn, bot); ctx.stroke()
                 ctx.fillStyle = C.css(Theme.text2)
                 ctx.textAlign = xn > W - 60 ? "right" : (xn < chart.padL + 40 ? "left" : "center")
-                ctx.fillText(qsTr("maintenant"), xn, top - 9)
+                ctx.fillText(qsTr("maintenant"), xn, 13)
                 const used = chart.meter.used_pct_est
                 if (used !== undefined) {
                     ctx.fillStyle = C.css(Theme.surface)
@@ -169,16 +172,17 @@ Item {
                             [r.kind === "plan_change" ? qsTr("nouvel abonnement") : qsTr("reset utilisé"),
                              Fmt.pct(r.from_pct) + " \u2192 " + Fmt.pct(r.to_pct)],
                             C.css(Theme.opportunity), C.css(Theme.surface, 0.9))
-            // moment of reaching 100 %
-            const f = chart.meter.forecast || {}
+            // moment of reaching 100 %: an alarm when it would block, the goal right before the reset
+            const f = chart.fc
             if (f.hit_ts_p50) {
+                const hc = chart.blocks ? Theme.danger : Theme.ok
                 const xh = chart.xOf(f.hit_ts_p50), yh = chart.yOf(100)
                 ctx.fillStyle = C.css(Theme.surface)
                 ctx.beginPath(); ctx.arc(xh, yh, 7, 0, 2 * Math.PI); ctx.fill()
-                ctx.fillStyle = C.css(Theme.danger)
+                ctx.fillStyle = C.css(hc)
                 ctx.beginPath(); ctx.arc(xh, yh, 5, 0, 2 * Math.PI); ctx.fill()
                 ctx.font = "600 11px Inter"
-                const txt = qsTr("bloqué %1 %2").arg(Fmt.weekday(f.hit_ts_p50)).arg(Fmt.time(f.hit_ts_p50))
+                const txt = (chart.blocks ? qsTr("bloqué %1 %2") : qsTr("100\u00a0% %1 %2")).arg(Fmt.weekday(f.hit_ts_p50)).arg(Fmt.time(f.hit_ts_p50))
                 const tw = ctx.measureText(txt).width
                 ctx.textAlign = "left"
                 const tx = Math.min(xh + 10, W - chart.padR - tw)
@@ -186,7 +190,7 @@ Item {
                 ctx.lineWidth = 3.5
                 ctx.strokeStyle = C.css(Theme.surface, 0.9)
                 ctx.strokeText(txt, tx, yh - 10)
-                ctx.fillStyle = C.css(Theme.danger)
+                ctx.fillStyle = C.css(hc)
                 ctx.fillText(txt, tx, yh - 10)
             }
         }
@@ -260,7 +264,7 @@ Item {
             Repeater {
                 model: chart.hv ? [
                     { k: qsTr("Mesuré"), v: chart.hv.actual !== null ? Fmt.pct(chart.hv.actual, 1) : "" , c: chart.lineColor },
-                    { k: qsTr("Prévision"), v: chart.hv.p50 !== null ? (chart.hv.p50 >= 100 ? qsTr("%1 (bloqué)").arg(Fmt.pct(100)) : "\u2248 " + Fmt.pct(chart.hv.p50)) : "", c: chart.fcColor },
+                    { k: qsTr("Prévision"), v: chart.hv.p50 !== null ? (chart.hv.p50 >= 100 ? (chart.blocks ? qsTr("%1 (bloqué)") : "%1").arg(Fmt.pct(100)) : "\u2248 " + Fmt.pct(chart.hv.p50)) : "", c: chart.fcColor },
                     { k: qsTr("Probablement"), v: chart.hv.p50 !== null ? qsTr("entre %1 et %2").arg(Fmt.pct(Math.min(chart.hv.p10, 100))).arg(chart.hv.p90 > 100 ? Fmt.pct(100) : Fmt.pct(chart.hv.p90)) : "", c: Theme.alpha(chart.fcColor, 0.4) },
                     { k: qsTr("Rythme idéal"), v: chart.detailed && chart.hv.ideal !== null ? Fmt.pct(chart.hv.ideal) : "", c: Theme.text2 },
                     { k: qsTr("Semaine type"), v: chart.detailed && chart.hv.typical !== null ? Fmt.pct(chart.hv.typical) : "", c: Theme.text3 }

@@ -51,10 +51,9 @@ Page {
         if (!m) return "info"
         if (advice.meter === m.key && advice.tone) return advice.tone
         const f = m.forecast || {}
-        if (m.used_pct_est >= 99.5) return "danger"
-        if (!hasForecast(m)) return "info"
-        if (f.p_hit >= 0.5) return "danger"
-        if (f.p_hit >= 0.2) return "warn"
+        if (C.blocks(f)) return "danger"
+        if (!hasForecast(m)) return m.used_pct_est >= 99.5 ? "danger" : "info"
+        if (C.outcome(f) === "may_block") return "warn"
         if (f.waste_pts_p50 >= 15) return "opportunity"
         return "ok"
     }
@@ -64,7 +63,7 @@ Page {
     // The meter stops at 100: a range past it reads "plus de 100 %", never "48–1 905".
     function rangeText(f) {
         if (!f) return ""
-        if (f.p10 >= 100) return qsTr("bloqué dans presque tous les cas")
+        if (f.p10 >= 100) return qsTr("100\u00a0% dans presque tous les cas")
         if (f.p90 > 100) return qsTr("de %1 à plus de 100\u202f%").arg(Fmt.pct(f.p10))
         return qsTr("de %1 à %2").arg(Fmt.pct(f.p10)).arg(Fmt.pct(f.p90))
     }
@@ -371,7 +370,7 @@ Page {
                                 return qsTr("%1 : compteur non mesuré par Cadence").arg(name)
                                        + (pg.hasForecast(m) ? qsTr(" (estimation ≈ %1 en fin de semaine, peu fiable)").arg(m.forecast.p50 > 150 ? qsTr("plus de 150 %") : Fmt.pct(m.forecast.p50)) : "")
                             return qsTr("%1 : %2 utilisés").arg(name).arg(Fmt.pct(m.used_pct_est))
-                                   + (pg.hasForecast(m) ? qsTr(", fin prévue ≈ %1, risque %2").arg(m.forecast.p50 >= 100 ? qsTr("%1 (bloqué)").arg(Fmt.pct(100)) : Fmt.pct(m.forecast.p50)).arg(Fmt.pct(Math.round(m.forecast.p_hit * 100))) : "")
+                                   + (pg.hasForecast(m) ? qsTr(", fin prévue ≈ %1, risque d'être bloqué %2").arg(m.forecast.p50 >= 100 && C.blocks(m.forecast) ? qsTr("%1 (bloqué)").arg(Fmt.pct(100)) : Fmt.pct(Math.min(m.forecast.p50, 100))).arg(Fmt.pct(Math.round(C.blockRisk(m.forecast) * 100))) : "")
                         }
                     }
                     HoverHandler { id: omh }
@@ -448,13 +447,18 @@ Page {
             Layout.preferredWidth: 100
             Answer {
                 icon: "calendar"
-                tone: !hero.fc ? "info" : (hero.f.p50 >= 100 ? "danger" : (hero.f.p50 >= 90 ? "warn" : "ok"))
+                // 100 % right before the reset is a week used in full; only earlier is it a block
+                readonly property bool blocked: hero.fc && C.blocks(hero.f) && hero.f.p50 >= 100
+                tone: !hero.fc ? "info" : (blocked ? "danger" : "ok")
                 label: qsTr("Fin de semaine prévue")
                 value: !hero.fc ? "—"
-                     : hero.f.p50 >= 100 ? qsTr("bloqué") : "≈ " + Fmt.pct(hero.f.p50)
-                valueColor: !hero.fc ? Theme.text : (hero.f.p50 >= 100 ? Theme.danger : (hero.f.p50 >= 90 ? Theme.warn : Theme.text))
+                     : blocked ? qsTr("bloqué") : "≈ " + Fmt.pct(Math.min(hero.f.p50, 100))
+                valueColor: blocked ? Theme.danger : Theme.text
                 detail: !hero.fc ? (pg.importing ? qsTr("Prévision après l'import de l'historique") : qsTr("Pas encore assez de mesures"))
-                      : hero.f.p50 >= 100
+                      : C.outcome(hero.f) === "full"
+                        ? (hero.f.hit_ts_p50 ? qsTr("100\u00a0% vers %1, juste avant le reset : tout est utilisé").arg(Fmt.time(hero.f.hit_ts_p50))
+                                             : qsTr("Tout ton quota est utilisé juste avant le reset"))
+                      : blocked
                         ? (hero.f.hit_ts_p50 ? qsTr("Limite probablement atteinte %1").arg(Fmt.dateTime(hero.f.hit_ts_p50)) : qsTr("Limite probablement atteinte avant le reset"))
                           + qsTr(" · à ton rythme il faudrait %1").arg(pg.demandText(hero.f.p50))
                       : qsTr("Fourchette probable : %1").arg(pg.rangeText(hero.f))
@@ -467,17 +471,19 @@ Page {
             Layout.fillHeight: true
             Layout.preferredWidth: 100
             Answer {
-                readonly property real p: hero.f.p_hit || 0
+                readonly property real p: C.blockRisk(hero.f)
+                readonly property string outcome: C.outcome(hero.f)
                 icon: "alert"
-                tone: !hero.fc ? "info" : (p >= 0.5 ? "danger" : (p >= 0.2 ? "warn" : "ok"))
+                tone: !hero.fc ? "info" : (C.blocks(hero.f) ? "danger" : (outcome === "may_block" ? "warn" : "ok"))
                 label: qsTr("Risque d'être bloqué avant le reset")
                 value: hero.fc ? Fmt.pct(Math.round(p * 100)) : "—"
-                valueColor: !hero.fc ? Theme.text : (p >= 0.5 ? Theme.danger : (p >= 0.2 ? Theme.warn : Theme.ok))
+                valueColor: !hero.fc ? Theme.text : Theme.tone(tone)
                 detail: !hero.fc ? (pg.importing ? qsTr("Prévision après l'import de l'historique") : qsTr("Pas encore assez de mesures"))
+                      : outcome === "full" ? qsTr("100\u00a0% seulement à la toute fin : rien n'est perdu")
                       : p >= 0.5 && hero.f.hit_ts_p50 ? qsTr("Au rythme habituel, 100 % %1").arg(Fmt.dateTime(hero.f.hit_ts_p50))
                       : p >= 0.2 ? qsTr("Possible si la semaine ressemble à tes semaines chargées")
                       : qsTr("Peu probable à ton rythme habituel")
-                help: qsTr("Part des scénarios simulés (tirés de tes semaines passées) où le compteur touche 100 % avant le reset.")
+                help: qsTr("Part des scénarios simulés (tirés de tes semaines passées) où le compteur touche 100 % plus de 2 h avant le reset. L'atteindre dans les 2 dernières heures ne compte pas : ton quota est simplement utilisé en entier.")
             }
         }
         // 3. today's budget
@@ -493,7 +499,7 @@ Page {
                 valueColor: hero.spent > hero.planned + 0.05 ? Theme.warn : Theme.text
                 progress: hero.planned > 0 ? Math.min(1, hero.spent / hero.planned) : null
                 detail: (hero.spent >= 2 ? qsTr("%1 dépensés sur %2 prévus aujourd'hui") : qsTr("%1 dépensé sur %2 prévus aujourd'hui")).arg(Fmt.num(hero.spent, 1)).arg(Fmt.num(hero.planned, 1))
-                        + (hero.pace.max_pts_per_day > 0 ? qsTr(" · au plus %1 pts par jour jusqu'au reset").arg(Fmt.num(hero.pace.max_pts_per_day, 0)) : "")
+                        + (hero.pace.max_pts_per_day > 0 && !(hero.pace.days_remaining < 1) ? qsTr(" · au plus %1 pts par jour jusqu'au reset").arg(Fmt.num(hero.pace.max_pts_per_day, 0)) : "")
                 help: qsTr("1 point = 1 % de ton quota de la semaine. Le budget du jour répartit ce qui reste jusqu'à la cible (%1) selon tes heures habituelles. Ce n'est pas un mur : dépasser aujourd'hui baisse les jours suivants, rester en dessous les monte.")
                       .arg(Fmt.pct(hero.pace.target_pct || 97))
             }

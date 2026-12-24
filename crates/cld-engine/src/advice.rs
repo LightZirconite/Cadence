@@ -17,6 +17,8 @@ pub(crate) struct MeterAdv<'a> {
     pub forecast: &'a Forecast,
     pub pace: &'a Pace,
     pub days: &'a [DayPlan],
+    /// The last limit reset used in this window, if any.
+    pub reset: Option<&'a ResetEvent>,
     /// For a scoped meter: the most of it the parent meter leaves room for before the reset.
     pub room_cap: Option<f64>,
 }
@@ -36,20 +38,32 @@ fn severity(m: &MeterAdv, now: i64) -> u8 {
     if !m.observed {
         return 0;
     }
-    if m.u >= 99.5 {
-        5
-    } else if f.p_hit >= 0.5 {
-        4
-    } else if f.p_hit >= 0.2 {
-        3
-    } else if !m.observed || f.method == "none" {
-        0
-    } else if m.end - now <= 86_400 && m.waste() >= 5.0 {
-        2
-    } else if m.waste() >= 8.0 {
-        1
+    // Only being blocked early is a danger: a meter that reaches 100 at the very end of its
+    // window ("full") is what the user is aiming for.
+    match f.outcome.as_str() {
+        "blocked" => 5,
+        "will_block" => 4,
+        "may_block" => 3,
+        "full" | "unknown" => 0,
+        _ if m.end - now <= 86_400 && m.waste() >= 5.0 => 2,
+        _ if m.waste() >= 8.0 => 1,
+        _ => 0,
+    }
+}
+
+/// "Reset utilisé mardi : ton compteur est reparti de zéro. " when a limit reset was used in this
+/// window, so that the drop is never left unexplained.
+fn reset_note(m: &MeterAdv, tz: &Tz, now: i64) -> String {
+    let Some(r) = m.reset else { return String::new() };
+    let (d, h) = fmt_fr::day_and_hour(tz, r.ts, now);
+    if r.to_pct < 1.0 {
+        tr!("Reset utilisé {d} vers {h} : ton compteur est reparti de zéro. ", "Reset used {d} around {h}: your meter started again from zero. ")
     } else {
-        0
+        tr!(
+            "Reset utilisé {d} vers {h} : {} rendus. ",
+            "Reset used {d} around {h}: {} given back. ",
+            fmt_fr::points(r.given_back_pts)
+        )
     }
 }
 
@@ -239,7 +253,7 @@ pub(crate) fn advise(meters: &[MeterAdv], modes: &ModesOutput, tz: &Tz, now: i64
                     None => tr!("Tu vas dépasser 100{}", "You will go over 100{}", fmt_fr::pct_sign()),
                 }
             } else {
-                tr!("Risque d'atteindre la limite : {}", "Risk of reaching the limit: {}", pct((f.p_hit * 100.0).round()))
+                tr!("Risque d'être bloqué : {}", "Risk of being blocked: {}", pct((f.p_block * 100.0).round()))
             };
             let cl = clause.as_ref().map(|c| format!(", {c},")).unwrap_or_default();
             a.body = if f.p50 > 100.0 {
@@ -250,13 +264,13 @@ pub(crate) fn advise(meters: &[MeterAdv], modes: &ModesOutput, tz: &Tz, now: i64
                 )
             } else {
                 tr!(
-                    "À ton rythme habituel{cl} la semaine finirait vers {} ({range}), avec {} de risque d'atteindre 100{} avant le reset ({reset_abs}).",
-                    "At your usual pace{cl} the week would end around {} ({range}), with a {} risk of reaching 100{} before the reset ({reset_abs}).",
+                    "À ton rythme habituel{cl} la semaine finirait vers {} ({range}), avec {} de risque d'être bloqué avant le reset ({reset_abs}).",
+                    "At your usual pace{cl} the week would end around {} ({range}), with a {} risk of being blocked before the reset ({reset_abs}).",
                     pct(f.p50),
-                    pct((f.p_hit * 100.0).round()),
-                    fmt_fr::pct_sign()
+                    pct((f.p_block * 100.0).round())
                 )
             };
+            a.body.insert_str(0, &reset_note(m, tz, now));
             // the pace of the last 24 hours, only when it tells another story than the usual rhythm
             let differs = |r: f64| p.runway_days_usual.is_none_or(|u| (r - u).abs() > f64::max(0.5, 0.25 * u));
             if let Some(r) = p.runway_days_recent.filter(|r| *r * 86_400.0 < (m.end - now) as f64 && differs(*r)) {
@@ -294,12 +308,15 @@ pub(crate) fn advise(meters: &[MeterAdv], modes: &ModesOutput, tz: &Tz, now: i64
         2 => {
             a.tone = "opportunity".into();
             a.code = "burn_before_reset".into();
-            a.title = tr!("{} points à utiliser avant {}", "{} points to use before {}", amount(m.waste()), reset_abs);
+            let left = (100.0 - m.u).max(0.0);
+            a.title = tr!("{} points à utiliser avant {}", "{} points to use before {}", amount(left), reset_abs);
             a.body = tr!(
-                "Il reste {} et tu n'en consommeras qu'environ {} à ton rythme. Ce qui reste est perdu au reset.",
-                "{} is left and at your pace you will only use about {}. Whatever is left is lost at the reset.",
-                pct((100.0 - m.u).max(0.0)),
-                amount((f.p50 - m.u).max(0.0))
+                "{}À ton rythme tu en utiliserais environ {} : {} seraient perdus au reset. Vise 100{}.",
+                "{}At your pace you would use about {}: {} would be lost at the reset. Aim for 100{}.",
+                reset_note(m, tz, now),
+                amount((f.p50 - m.u).max(0.0)),
+                amount(m.waste()),
+                fmt_fr::pct_sign()
             );
             let hours = ((m.end - now) as f64 / 3600.0).max(0.25);
             let needed = (m.target - m.u).max(0.0) / hours;
@@ -322,8 +339,9 @@ pub(crate) fn advise(meters: &[MeterAdv], modes: &ModesOutput, tz: &Tz, now: i64
             a.code = "under_use".into();
             a.title = tr!("Tu vas laisser environ {} inutilisés", "You will leave about {} unused", pct(m.waste()));
             a.body = tr!(
-                "Projection {}{} : {} ({}).",
-                "Projection {}{}: {} ({}).",
+                "{}Projection {}{} : {} ({}).",
+                "{}Projection {}{}: {} ({}).",
+                reset_note(m, tz, now),
                 fin_txt,
                 clause.as_ref().map(|c| format!(" ({c})")).unwrap_or_default(),
                 pct(f.p50),
@@ -349,13 +367,49 @@ pub(crate) fn advise(meters: &[MeterAdv], modes: &ModesOutput, tz: &Tz, now: i64
                 }
             }
         }
+        _ if f.outcome == "full" && m.observed => {
+            a.tone = "ok".into();
+            a.code = "full_use".into();
+            if m.u >= 99.5 {
+                a.title = tr!("100{} utilisés, reset {}", "100{} used, resets {}", fmt_fr::pct_sign(), reset_rel);
+                a.body = tr!(
+                    "Tu as utilisé tout ton quota juste avant le reset ({reset_abs}) : rien n'est perdu.",
+                    "You used your whole quota right before the reset ({reset_abs}): nothing is lost."
+                );
+            } else {
+                a.title = tr!("Tu finis pile à 100{}", "You finish right at 100{}", fmt_fr::pct_sign());
+                let when = f.hit_ts_p50.map(|t| {
+                    let (d, h) = fmt_fr::day_and_hour(tz, t, now);
+                    tr!(" {d} vers {h}", " {d} around {h}")
+                });
+                a.body = tr!(
+                    "{}À ton rythme tu atteins 100{}{}, juste avant le reset ({reset_abs}) : tout ton quota est utilisé, continue.",
+                    "{}At your pace you reach 100{}{}, right before the reset ({reset_abs}): your whole quota gets used, keep going.",
+                    reset_note(m, tz, now),
+                    fmt_fr::pct_sign(),
+                    when.unwrap_or_default()
+                );
+                let left = (100.0 - m.u).max(0.0);
+                if m.end - now <= 86_400 {
+                    let hours = ((m.end - now) as f64 / 3600.0).max(0.25);
+                    a.actions.push(tr!(
+                        "Encore {} à utiliser : environ {} par heure jusqu'au reset",
+                        "{} still to use: about {} per hour until the reset",
+                        fmt_fr::points(left),
+                        amount(left / hours)
+                    ));
+                }
+                a.actions.extend(day_lines);
+            }
+        }
         _ => {
             a.tone = "ok".into();
             a.code = "on_track".into();
             a.title = trs!("Bon rythme", "On track").into();
             a.body = tr!(
-                "Projection{} : {} {} ({}). Reset {}.",
-                "Projection{}: {} {} ({}). Resets {}.",
+                "{}Projection{} : {} {} ({}). Reset {}.",
+                "{}Projection{}: {} {} ({}). Resets {}.",
+                reset_note(m, tz, now),
                 clause.as_ref().map(|c| format!(" ({c})")).unwrap_or_default(),
                 pct(f.p50),
                 fin_txt,

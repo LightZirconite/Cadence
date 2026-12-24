@@ -356,6 +356,16 @@ pub struct Forecast {
     pub p90: f64,
     /// Probability of reaching 100 before the reset.
     pub p_hit: f64,
+    /// Probability of being blocked: reaching 100 more than 2 hours before the end of a weekly
+    /// window (1/84 of the length of a shorter one). Reaching it later costs nothing, the
+    /// allowance is simply used up: every warning is about this figure, not `p_hit`.
+    pub p_block: f64,
+    /// What that means for the user, the one verdict every screen and alert goes by:
+    /// "blocked" (at 100 with more than 2 hours left) | "will_block" (`p_block >= 0.5`) |
+    /// "may_block" (`p_block >= 0.2`, except in the last seventh of the window, where a point
+    /// kept is a point lost) | "full" (100 is only reached at the very end: the best outcome) |
+    /// "room" (points will be left) | "unknown" (no forecast).
+    pub outcome: String,
     /// Median / early (10th percentile) time of reaching 100 among the draws that reach it.
     pub hit_ts_p50: Option<i64>,
     pub hit_ts_p10: Option<i64>,
@@ -422,8 +432,11 @@ pub struct DayPlan {
     /// Points consumed that day (past days, and today so far).
     pub actual_pts: f64,
     /// Points that can be spent that day to land on the target, following the weekly rhythm and
-    /// the day modes: the current, adapted value. Past days: the initial plan. Today: already
-    /// spent + still spendable. Future days: the remaining budget shared out by the rhythm.
+    /// the day modes: the current, adapted value. Past days: what could be spent that morning,
+    /// from the meter value at that moment and the usual rhythm (day modes left out, so that
+    /// marking a day never moves a past one); on a day a limit reset was used, everything up to
+    /// 100 before it plus that day's part of the new allowance. Today: already spent + still
+    /// spendable. Future days: the remaining budget shared out by the rhythm.
     pub budget_pts: f64,
     /// The budget of that day as it stood at the start of today (today: at the day rollover, from
     /// the meter value at that moment). Spending more than planned today lowers the `budget_pts`
@@ -435,9 +448,12 @@ pub struct DayPlan {
     pub end_pct_budget: f64,
     /// Meter at the end of the day at the usual rhythm (forecast median).
     pub end_pct_expected: f64,
-    /// Past days: "ok" | "over" | "under" (actual against the initial plan). Today: "over" once
-    /// the points consumed exceed `planned_pts`, else "ok". Empty for future days.
+    /// Past days: "ok" | "over" | "under" (actual against the budget; always "ok" before a limit
+    /// reset, which gave back whatever was spent, and never "under" on a day declared away). Today: "over" once the points consumed exceed
+    /// `planned_pts`, else "ok". Empty for future days.
     pub status: String,
+    /// A limit reset was used that day: the meter restarted.
+    pub reset_used: bool,
     /// The user plans to use a weekly limit reset at the start of this day: the budgets before
     /// it add up to 100 (the reset gives everything back), those from this day on to the target.
     pub planned_reset: bool,

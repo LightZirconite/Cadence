@@ -344,10 +344,13 @@ Sent with `notify-send` (application name "Cadence", icon `cld-help`), falling b
 in `alerts` for 24 h. Rules, each with its own switch and at most once per window unless stated:
 
 - a meter crosses 80, 90, 95, 100;
-- `p_hit` of a meter crosses 0.5 ("100 % atteint {jour} vers {heure} à ce rythme");
+- the forecast of a meter says `will_block` (engine spec 6.4: more than one chance in two of
+  reaching 100 % more than 2 hours before the reset) ("100 % probablement atteint {jour} vers
+  {heure}"); the crossings above are plain information (tone `info`) when it says `full` or `room`;
 - burn alert: more than `notify.burst_pts` (default 4) points of the primary meter in 10 minutes,
   naming the top live session; cooldown 30 minutes;
-- reset in 24 h, 6 h and 2 h while `waste_pts_p50 >= 5` ("{x} points à utiliser avant …"); with
+- reset in 24 h, 6 h and 2 h while `waste_pts_p50 >= 5` ("{100 - used} points à utiliser avant … :
+  à ton rythme, {waste} seraient perdus"); with
   the same switch, a held limit reset whose `action` is `now`, or `soon` with less than 24 h left,
   or `planned` on the day that has come;
 - a reset happened: the weekly slot (the engine's `last_reset_ts` is less than an hour old and a
@@ -363,7 +366,8 @@ Never notify during the initial import, and never for samples older than 10 minu
 Classic Claude Code hook: reads the hook JSON on stdin, prints
 `{"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "…"}}` with one or
 two short lines taken from `dashboard.json`: both meters, the projection, the recommended mode and
-a caution when a fleet of agents would endanger a meter. Prints nothing when `inform_claude` is
+a caution when a fleet of agents would endanger a meter. On the last day, with at least 5 points
+left and no risk of a block, it says instead that these points are lost at the reset. Prints nothing when `inform_claude` is
 false, when the dashboard is older than 30 minutes, or on any error. Under 20 ms.
 
 ## 10. Tests and acceptance

@@ -235,16 +235,33 @@ cost after the last sample).
 
 6.2b Budget term. A share `a` of the user follows the meter rather than the work (`a` = 0.8 x the
 share of complete weeks whose peak reached 85 %, 0.3 with fewer than 3 weeks). Each analog's
-remaining demand is `(1 - a) * d + a * room * phi`: `d` is its remaining organic demand weighted
-by the day modes (6.10), `room = 100 - U` the headroom left now, and `phi = min(1, b / room_w)` the
-fraction of the headroom it had at the same point (`room_w = 100 + given_back - C_w`, at least 5)
-that it went on to use. `b` is the same remaining demand under softened day weights: an away hour
-only loses half of its distance to a normal hour, because a budget-driven user makes up on the
-other days for most of what an away day removes. Without day modes `b = d` and the expression is
-`d * ((1 - a) + a * room / room_w)`. (The first version multiplied the headroom ratio by a demand
-the away days had already removed: on the real history, with several days declared away every
-week, it forecast 30 % one day into a week that ended at 88 %. Rolling backtest on the four
-evaluable real weeks: MAE 26.9 → 20.6 at 24 h, 17.8 → 12.7 at 48 h, 9.0 → 5.9 at 72 h.)
+remaining demand is the sum of a work part `Rd_w = (1 - a) * d` and a budget part
+`Rb_w = a * room * phi`: `d` is its remaining organic demand weighted by the day modes (6.10),
+`room = 100 - U` the headroom left now, and
+
+```
+phi    = min(1, (b + g) / (max(5, room_w) + g))       share of the headroom that gets used
+room_w = 100 + given_back(x) - C_w                    headroom the analog had at the same point
+g      = 6 * min(1, weighted hours left / 24)         pull of the 100 % line, in points
+```
+
+- `given_back(x)` only counts the limit resets the analog had used by that point of its week: one
+  that came later was not part of its headroom yet.
+- `g`: whatever the analog did, a user who steers by the meter uses part of what is left. The pull
+  fades over the last day, when there is no time left to catch up, and when the days left are
+  declared away. Along the hourly curves it follows the analog's own hours, so it is 0 now.
+- `b` is the same remaining demand under softened day weights: an away hour only loses `l` of its
+  distance to a normal hour, because a budget-driven user makes up on the other days for most of
+  what an away day removes. `l` is learned from the candidates: how far below the other weeks (or
+  below 100 with fewer than 2 of them) the weeks with at least one day away landed on the meter,
+  divided by their mean share of away hours, in [0, 1], averaged with the prior 0.5 counted as one
+  week.
+
+The two parts stay apart because the multiplier of 6.2 only belongs to the first: a heavy start
+says that the work is heavy, not that a user aiming at 100 % will go past it. With one multiplier
+over both, a week that restarted from 0 on a limit reset was forecast at 109 %. Against the final
+meter of the six evaluable real weeks (39 checkpoints), the mean error went from 11.8 to 9.6
+points.
 
 6.2 Intensity elasticity. Does a week that started hotter than usual stay hot, or does the user
 slow down after a burst? The data decides: the multiplier is a signed elasticity `eta` of the
@@ -269,20 +286,37 @@ user declared (6.10) are left out of both `D'` and `C'_w`. `eta` is kept inside 
 (+0.25 when `n_eff < 3`), then
 
 ```
-F = U + g * mult_w * R_w                               projected meter demand at the reset
+F = U + g * (mult_w * Rd_w + Rb_w)                     projected meter demand at the reset
 ```
 
-`R_w` is the remaining demand weighted by the day modes (6.10). `p10`, `p50`, `p90` = quantiles
-of `F`; `p_hit` = share of draws with `F >= 100`;
+`Rd_w` and `Rb_w` are the two parts of 6.2b. `p10`, `p50`, `p90` = quantiles of `F`; `p_hit` =
+share of draws with `F >= 100`;
 `waste_pts_p50 = max(0, 100 - p50)`. The output keeps the raw quantiles; generated French
 sentences write any percentage above 200 as "plus de 200 %".
 
-6.4 Hit time. For a draw, the first hour `j >= j0` where
-`U + g * mult_w * (cum_w(j) - C_w) >= 100`, interpolated linearly inside the hour.
-`hit_ts_p50` and `hit_ts_p10` are quantiles over the hitting draws, reported when `p_hit >= 0.15`.
+6.4 Hit time and risk of being blocked. For a draw, the first hour `j >= j0` where
+`U + g * (mult_w * Rd_w(j) + Rb_w(j)) >= 100`, interpolated linearly inside the hour (the two parts
+of 6.2b taken up to hour `j`). `hit_ts_p50` and `hit_ts_p10` are quantiles over the hitting draws,
+reported when `p_hit >= 0.5` and `p_hit >= 0.15`.
+
+Reaching 100 % is not a harm in itself: right before the reset it is a week used in full. `late` =
+2 hours for a weekly window, 1/84 of the length of a shorter one. `p_block` = share of the draws
+at 100 or more `late` before the end (never above `p_hit`; log-normal fit for the methods without
+draws). `outcome` is the one verdict that the advice, the notifications, the reports, the app and
+the mod go by:
+
+| outcome | condition (first that holds) |
+|---|---|
+| `blocked` | `U >= 99.5`, more than `late` before the end |
+| `full` | `U >= 99.5` |
+| `unknown` | method `none` |
+| `will_block` | `p_block >= 0.5` |
+| `may_block` | `p_block >= 0.2`, more than 1/7 of the window left (on the last day a point kept is a point lost) |
+| `full` | `p_hit >= 0.5` |
+| `room` | otherwise |
 
 6.5 Fan and typical curve. With 1000 draws, compute per future hour boundary the quantiles of
-`U + g * mult_w * (cum_w(j) - C_w)`: `series.fan`. Enforce `p10 <= p50 <= p90` and monotonicity in
+`U + g * (mult_w * Rd_w(j) + Rb_w(j))`: `series.fan`. Enforce `p10 <= p50 <= p90` and monotonicity in
 time. `series.typical` = weighted median over candidates of `cum_w(j)` for the whole window.
 
 6.6 Fallbacks. Fewer than 2 candidates: `linear`. With `d` = elapsed days (at least 0.25),
@@ -416,10 +450,14 @@ way; an away day gets next to nothing. Cumulative share `A0(j)` over the whole w
 
 - `mode`: `normal`, `intense` or `away` (6.10).
 - `actual_pts`: points consumed that day (past days and today so far).
-- `budget_pts`, the current, adapted value: past = the initial plan of the neutral rhythm
-  `T * (A0n(end) - A0n(start))` (no day-mode weight, so that marking a day as "à fond" or
-  "absent" never moves a past day's budget or status; a past day declared away is therefore
-  judged against a normal day);
+- `budget_pts`, the current, adapted value: past = what could be spent that morning, like today's
+  budget but at the neutral rhythm: `max(0, T - U_d) * (A0n(end) - A0n(start)) / (1 - A0n(start))`
+  with `U_d` the meter at the start of the day (no day-mode weight, so that marking a day as "à
+  fond" or "absent" never moves a past day's budget or status). On a day a limit reset was used
+  (`reset_used`): `100 - U_d` before it (the reset gave it back), plus the part of the new
+  allowance from the reset to the end of the day, by the same formula. The first version kept the
+  initial plan of the week for every past day: three days after a reset it still judged them
+  against the few points the old allowance had left;
   today = `today_spent_pts + today_budget_pts`; future = `max(0, T - U) * (A0(end) - A0(start)) /
   (1 - A0(now))`, so that today's remaining budget and the future budgets add up to `T - U`.
 - `planned_pts`, the budget as it stood at the start of today: past = `budget_pts`; today =
@@ -428,11 +466,13 @@ way; an away day gets next to nothing. Cumulative share `A0(j)` over the whole w
   lowers the following `budget_pts` under their `planned_pts`; spending less raises them as the
   unused hours of today go by. The budget is a guide: it can be exceeded, the next days pay.
 - `expected_pts`: increase of the fan p50 over the day (today from now; 0 for past days).
-- `end_pct_budget`: past = `T * A0n(end)`; today = `U + today_budget_pts`, then cumulated with
+- `end_pct_budget`: past = the meter at the start of the day (or after its reset) plus the budget;
+  today = `U + today_budget_pts`, then cumulated with
   the future budgets (reaches `T` on the last day). `end_pct_expected`: fan p50 at the end of the
-  day (past days: demand at the end of the day).
-- `status`: past days against the initial plan, `over` when `actual > 1.15 * budget + 1`,
-  `under` when `actual < 0.6 * budget - 1`, else `ok`. Today against what was planned at its
+  day (past days: the meter at the end of the day, which restarts at a reset used).
+- `status`: past days against that budget, `over` when `actual > 1.15 * budget + 1`, `under` when
+  `actual < 0.6 * budget - 1` (never on a day declared away), else `ok`; always `ok` for a day that
+  ended before the last limit reset used, which wiped it. Today against what was planned at its
   start: `over` when `today_spent_pts > 1.15 * planned_pts + 1`, else `ok` (never `under` before
   the day is over). Empty for future days.
 
@@ -552,8 +592,9 @@ Rolling origin. For every complete grid window `k` whose final demand is known (
 readings add up exactly), not capped, and with at least 2 earlier candidates, and for each
 checkpoint offset in {6, 24, 48, 72, 96, 120, 144} hours:
 build the forecast from windows before `k` plus the data of `k` up to the checkpoint (500 draws)
-and compare with the actual organic demand at the end (section 4.1). Windows with an off-cycle
-reset inside are not evaluated but still serve as analogs. Baselines at the same checkpoints: `linear`
+and compare with the actual organic demand at the end (section 4.1). A window with an off-cycle
+reset inside is scored at the checkpoints after its last reset, on the meter that restarted
+(`U = D - given_back`, target = organic demand - `given_back`). Baselines at the same checkpoints: `linear`
 (`D / elapsed_frac`) and `typical` (median demand of earlier windows).
 
 `Accuracy.rows`: per offset, MAE and bias of `p50`, coverage of `[p10, p90]`, baseline MAEs, `n`.
@@ -603,11 +644,12 @@ and `may_hit`, after the throttle and the mode for `under_use`, and are the acti
 
 | rank | code | condition | tone |
 |---|---|---|---|
-| 5 | `limit_reached` | `U >= 99.5` | danger |
-| 4 | `will_hit` | `p_hit >= 0.5` | danger |
-| 3 | `may_hit` | `p_hit >= 0.2` | warn |
+| 5 | `limit_reached` | outcome `blocked` | danger |
+| 4 | `will_hit` | outcome `will_block` | danger |
+| 3 | `may_hit` | outcome `may_block` | warn |
 | 2 | `burn_before_reset` | reset within 24 h and `waste_pts_p50 >= 5` | opportunity |
 | 1 | `under_use` | `waste_pts_p50 >= 8` | opportunity |
+| 0 | `full_use` | outcome `full` | ok |
 | 0 | `on_track` | otherwise | ok |
 
 `no_data` (info) when no meter has a sample. Titles are short, bodies one or two sentences, at most
@@ -623,9 +665,15 @@ three actions, all in French, informal "tu". Templates:
   ton rythme de {(1 - throttle)} %", "Mode conseillé : {recommended}", the day-plan actions,
   "Maximum : {max_pts_per_day} points par jour jusqu'à {jour du reset}" (at least a day left),
   "Budget pour aujourd'hui : {today_budget} points".
-- `may_hit`: "Risque de dépasser ({p_hit} %)" with the same body and actions.
-- `burn_before_reset`: "{waste} points à utiliser avant {absolu}" / "Il reste {100 - U} % et tu
-  n'en consommeras qu'environ {p50 - U} à ton rythme. Ce qui reste est perdu au reset." / action:
+- `may_hit`: "Risque d'être bloqué : {p_block} %" with the same body and actions.
+- `full_use`: "Tu finis pile à 100 %" / "À ton rythme tu atteins 100 % {jour} vers {heure}, juste
+  avant le reset ({absolu}) : tout ton quota est utilisé, continue." / action on the last day:
+  "Encore {100 - U} points à utiliser : environ {n} par heure jusqu'au reset". At 100 already:
+  "100 % utilisés, reset {relatif}".
+- A limit reset used in the window opens the body of every code but `limit_reached` and the
+  already full `full_use`: "Reset utilisé {jour} vers {heure} : ton compteur est reparti de zéro."
+- `burn_before_reset`: "{100 - U} points à utiliser avant {absolu}" / "À ton rythme tu en
+  utiliserais environ {p50 - U} : {waste} seraient perdus au reset. Vise 100 %." / action:
   "Il faut environ {needed} points par heure : {n} sessions {mode} en parallèle jusqu'au reset".
 - `under_use`: "Tu vas laisser environ {waste} % inutilisés" / "Projection en fin de semaine :
   {p50} % (entre {p10} et {p90})." / actions: "Tu peux consommer {throttle}× ton rythme
@@ -678,6 +726,10 @@ of non-local consumption, off-cycle resets and last-minute fill-ups.
    and status unchanged; a past week whose weekend was declared intense (points doubled) or
    away (no points) forecasts like the same week at its normal rhythm, and past weeks declared
    intense lower the projection.
+10. After a limit reset: reaching 100 % within `late` of the end is `full`, never an alarm, and
+   `p_block` is 0 there; the days before the reset are `ok`, the reset day had two allowances, each
+   later morning's budget starts from the meter of that morning; a reset week is only scored after
+   its reset; the cost of an away day follows the weeks that had some.
 
 Also provide `examples/compute.rs`: reads an `EngineInput` JSON file and prints the `EngineOutput`
 JSON, so the core's `cld debug engine-input` dump can be replayed, and `examples/backtest.rs`,
