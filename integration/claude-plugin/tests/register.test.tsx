@@ -56,10 +56,10 @@ const DASH = {
 type Call = { argv: readonly string[]; stdin?: string }
 
 // Answers the host side of the plugin: clock, env, process, usage, mcp. Returns the recorders.
-function host(on: On, opts: { windows?: boolean; cld?: 'ok' | 'missing'; lang?: 'fr' | 'en' } = {}) {
+function host(on: On, opts: { windows?: boolean; cld?: 'ok' | 'missing'; lang?: 'fr' | 'en'; nested?: boolean } = {}) {
   const lang = opts.lang ?? 'fr'
   const clock = mock.clock(on, { now: NOW })
-  mock.env(on, { CLAUDE_CODE_ENTRYPOINT: 'claude-desktop', HOME: '/h', CLD_HELP_STATE_DIR: '/state', CADENCE_LANG: lang })
+  mock.env(on, { CLAUDE_CODE_ENTRYPOINT: 'claude-desktop', HOME: '/h', CLD_HELP_STATE_DIR: '/state', CADENCE_LANG: lang, ...(opts.nested ? { CLAUDE_CODE_CHILD_SESSION: '1' } : {}) })
   const calls: Call[] = []
   const mcp = { n: 0 }
   const meter = { pct: 32.4 }
@@ -139,6 +139,14 @@ test('the feeder pushes the meters and the labelled windows, then skips an ident
   await h.clock.advance(900_000)
   await h.clock.settle()
   expect(h.ingests().length).toBeGreaterThanOrEqual(3) // heartbeat of the 5-minute timer
+})
+
+test('a session started from another one is a terminal session, whatever entrypoint it inherits', async ($, on) => {
+  const h = host(on, { nested: true })
+  await $.session.start(START)
+  await h.clock.settle()
+  expect(h.ingests().length).toBe(1)
+  expect(JSON.parse(h.ingests()[0]?.stdin ?? '{}').entrypoint).toBe('cli') // the env says claude-desktop
 })
 
 test('a host tool that is not ready at session start is retried, and the Fable window then arrives', async ($, on) => {

@@ -60,6 +60,11 @@ under 30 ms, always exits 0 (errors go to the log), prints nothing.
 seconds and is rounded to the minute. `ts` defaults to now. A sample identical to the previous one
 of the same meter and source within 60 s is dropped.
 
+`entrypoint`: only the surfaces of `scope_entrypoints` (Claude Desktop by default) are stored, as
+the terminal CLI may be signed in to another account. A session started from another session's
+shell (`CLAUDE_CODE_CHILD_SESSION` set) runs on the CLI's sign-in but inherits its parent's
+`CLAUDE_CODE_ENTRYPOINT`: the mod sends `cli` for it.
+
 `idle` (optional): true when no response of the pushing session has just arrived (a timer tick,
 the session start). `rate_limits` then come from the session's cache and may be hours old: they
 are stored under the source `<source>_idle` (`mod_idle`), which the engine lets confirm the meter

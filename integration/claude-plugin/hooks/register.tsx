@@ -685,8 +685,12 @@ export const register: Register = on => {
       pendingFeed?.cancel()
       pendingFeed = null
       pendingFresh = false
+      // `claude` started from another session's shell inherits that session's entrypoint, not its
+      // sign-in: it runs on the terminal's login, which may be another account. It counts as a
+      // terminal session, whose meters `cld` leaves out by default.
+      const nested = await $.env.get('CLAUDE_CODE_CHILD_SESSION')
       const fromEnv = await $.env.get('CLAUDE_CODE_ENTRYPOINT')
-      entrypoint = fromEnv || entrypointOf(e.surface)
+      entrypoint = nested ? 'cli' : fromEnv || entrypointOf(e.surface)
       await $.command.register({ name: 'quota', description: str().commandDescription })
       feedTimer?.cancel()
       viewTimer?.cancel()
