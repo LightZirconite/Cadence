@@ -1,6 +1,6 @@
 [package]
 name = "cld-core"
-version = "0.2.4"
+version = "0.2.5"
 edition = "2021"
 description = "Collector, storage, JSON API and CLI for Cadence (Claude quota tracker)"
 license = "AGPL-3.0-or-later"
